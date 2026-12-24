@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A Cow agent lives on the owner's own machine and serves plain http:// on the
+  LAN (192.168.x.x:8000, cow.local, 10.x.x.x). Android 9+ blocks cleartext at
+  the socket level by default (targetSdk 37), so every LAN connection failed
+  before the request even left the WebView. Arbitrary LAN IPs cannot be listed
+  as <domain> entries, so cleartext is permitted broadly here; the JS layer
+  still refuses http:// for public hosts (cow-endpoint.ts -> insecure-remote).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="true">127.0.0.1</domain>
+        <domain includeSubdomains="true">10.0.2.2</domain>
+        <domain includeSubdomains="true">cow.local</domain>
+    </domain-config>
+</network-security-config>

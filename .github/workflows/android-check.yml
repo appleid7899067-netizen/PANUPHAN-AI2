@@ -1,0 +1,66 @@
+name: Android APK check
+
+# Builds the arm64 release APK and checks what actually makes an APK start on a
+# phone: a JS bundle inside, the Python runtime, arm64-only code, a valid
+# signature. GitHub's Linux runners have no KVM, so an emulator cannot run here;
+# these are the failures that make the app die on launch, checked directly.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/android/**"
+      - "mobile/src/**"
+      - ".github/workflows/android-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      # Chaquopy builds the kernel's packages with a host Python of the same major.minor.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Install mobile deps
+        working-directory: mobile
+        run: npm ci
+
+      # Signed with the debug key: the check is about contents, not the identity of the signer.
+      - name: Build arm64 release APK
+        working-directory: mobile/android
+        env:
+          COW_RELEASE_STORE_FILE: ${{ github.workspace }}/mobile/android/app/debug.keystore
+          COW_RELEASE_STORE_PASSWORD: android
+          COW_RELEASE_KEY_ALIAS: androiddebugkey
+          COW_RELEASE_KEY_PASSWORD: android
+        run: |
+          bash ./gradlew :app:assembleRelease \
+            -PcowAbi=arm64-v8a -PreactNativeArchitectures=arm64-v8a \
+            -PcowPython="$(command -v python)" --console=plain
+
+      - name: Verify the APK would start
+        working-directory: mobile/android
+        run: python verify-apk.py app/build/outputs/apk/release/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panuphan-ai-arm64-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14

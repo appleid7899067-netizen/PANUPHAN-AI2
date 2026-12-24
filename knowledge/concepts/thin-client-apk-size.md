@@ -35,8 +35,13 @@ shrinking on release builds, and `scripts/stage-mobile-assets.mjs` excluding `bu
 Prefer platform capabilities over npm packages on Android — the difference is megabytes, not
 lines:
 
-- **QR decoding** → `BarcodeDetector` (Chromium API; on Android served by Play Services, needs a
-  `<queries>` entry for `com.google.android.gms`) instead of bundling zxing/jsQR (~1–3 MB).
+- **QR decoding** → `BarcodeDetector` **when it exists**, plus a tiny JS fallback. ⚠️ Corrected
+  2026-12-25: **Android WebView does NOT expose the Shape Detection API** — `BarcodeDetector` is a
+  Chrome-app feature. Gating the scanner on it (`isQrScanSupported()`) left the scan button
+  permanently dead in the APK. Fix that shipped: `jsqr@1.4.0` (~40 KB) as fallback — grab a frame,
+  draw to canvas, `getImageData`, downscale to ~640 px, `inversionAttempts: "attemptBoth"`; try
+  the native detector first and fall through to jsQR on throw. Gate support on `getUserMedia`
+  only. See [Android WebView gotchas](android-webview-gotchas.md).
 - **Camera** → `getUserMedia` + declared `CAMERA` permission (Capacitor's bridge forwards the
   renderer's prompt) instead of `@capacitor/camera`.
 - **Fonts/icons** → `react-icons` is a collection; import from the specific set, not the root.

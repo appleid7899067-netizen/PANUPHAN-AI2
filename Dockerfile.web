@@ -1,0 +1,24 @@
+# PANUPHAN AI console — self-contained image (no upstream image, no external services).
+FROM python:3.11-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    COW_WEB_HOST=0.0.0.0 \
+    COW_WEB_PORT=8080 \
+    COW_DATA_DIR=/data
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git curl ca-certificates nodejs npm \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt ./
+RUN pip install -r requirements.txt
+
+COPY . .
+
+RUN mkdir -p /data
+EXPOSE 8080
+
+CMD ["sh", "/app/docker/entrypoint-web.sh"]

@@ -11,6 +11,7 @@ from common.timezone import now_in_timezone
 
 _WEEKDAYS_EN = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 _WEEKDAYS_ZH = ("星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日")
+_WEEKDAYS_TH = ("วันจันทร์", "วันอังคาร", "วันพุธ", "วันพฤหัสบดี", "วันศุกร์", "วันเสาร์", "วันอาทิตย์")
 
 
 def current_time_info() -> Dict[str, str]:
@@ -24,10 +25,16 @@ def current_time_info() -> Dict[str, str]:
 
     try:
         from common import i18n
-        is_en = i18n.get_language() == "en"
+        lang = i18n.get_language()
     except Exception:
-        is_en = False
-    weekday = (_WEEKDAYS_EN if is_en else _WEEKDAYS_ZH)[now.weekday()]
+        lang = "en"
+    if lang == "th":
+        weekdays = _WEEKDAYS_TH
+    elif lang in ("zh", "zh-Hant"):
+        weekdays = _WEEKDAYS_ZH
+    else:
+        weekdays = _WEEKDAYS_EN
+    weekday = weekdays[now.weekday()]
 
     return {
         "date": now.strftime("%Y-%m-%d"),

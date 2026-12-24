@@ -166,10 +166,10 @@ DREAM_USER_PROMPT_EN = """## Current long-term memory (MEMORY.md)
 
 
 def _is_en() -> bool:
-    """True when the resolved UI language is English."""
+    """True when the resolved UI language is not Chinese."""
     try:
         from common import i18n
-        return i18n.get_language() == "en"
+        return not i18n.is_chinese()
     except Exception:
         return False
 

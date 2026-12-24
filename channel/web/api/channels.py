@@ -151,7 +151,7 @@ class ChannelsHandler:
         setting is not always what the user is looking at.
         """
         from common import i18n
-        if (lang or i18n.get_language()) != i18n.EN:
+        if i18n.is_chinese(lang or i18n.get_language()):
             return list(cls.CHANNEL_DEFS.items())
         lead = [(k, cls.CHANNEL_DEFS[k]) for k in cls.EN_FIRST_CHANNELS if k in cls.CHANNEL_DEFS]
         rest = [(k, v) for k, v in cls.CHANNEL_DEFS.items() if k not in cls.EN_FIRST_CHANNELS]

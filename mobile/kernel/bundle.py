@@ -22,9 +22,9 @@ PLUGIN_FILES = ["__init__.py", "event.py", "plugin.py", "plugin_manager.py"]
 PLUGIN_DIRS = ["cow_cli"]
 PLUGINS_JSON = {"plugins": {"cow_cli": {"enabled": True, "priority": 1000}}}
 
-# The mobile app ships its own UI, so the web console's static assets stay out.
+# The web console ships with the kernel so the app can open it; only caches stay out.
 SKIP_DIRS = {"__pycache__", "tests", "node_modules", ".pytest_cache"}
-SKIP_PATHS = {os.path.join("channel", "web", "static")}
+SKIP_PATHS: set = set()
 SKIP_SUFFIXES = (".pyc", ".pyo", ".DS_Store")
 
 

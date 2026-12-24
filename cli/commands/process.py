@@ -423,6 +423,14 @@ def update(ctx):
         ctx.invoke(start, no_logs=False)
 
 
+def _lang_label() -> str:
+    """Language name for status output, in its own script."""
+    from common import i18n
+    if i18n.get_language() == i18n.TH:
+        return "ไทย"
+    return "中文" if i18n.is_chinese() else "English"
+
+
 @click.command()
 def status():
     """Show CowAgent running status."""
@@ -458,7 +466,7 @@ def status():
         click.echo(_t(f"  模型: {cfg.get('model', 'unknown')}", f"  Model: {cfg.get('model', 'unknown')}"))
         mode = "Chat" if cfg.get("agent") is False else "Agent"
         click.echo(_t(f"  模式: {mode}", f"  Mode: {mode}"))
-        lang_label = "中文" if i18n.get_language() == "zh" else "English"
+        lang_label = _lang_label()
         click.echo(_t(f"  语言: {lang_label}", f"  Language: {lang_label}"))
 
 

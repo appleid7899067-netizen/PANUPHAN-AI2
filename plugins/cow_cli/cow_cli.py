@@ -72,6 +72,14 @@ DEFAULT_ALIASES = {
 }
 
 
+def _lang_label() -> str:
+    """Language name for status output, in its own script."""
+    from common import i18n
+    if i18n.get_language() == i18n.TH:
+        return "ไทย"
+    return "中文" if i18n.is_chinese() else "English"
+
+
 def _app_name() -> str:
     """Product name shown in command output; a desktop build may rename it."""
     return (os.environ.get("COW_APP_NAME") or "").strip() or brand.APP_NAME
@@ -584,7 +592,7 @@ class CowCliPlugin(Plugin):
         lines.append(_t(f"  模式: {mode}", f"  Mode: {mode}"))
 
         from common import i18n
-        lang_label = "中文" if i18n.get_language() == "zh" else "English"
+        lang_label = _lang_label()
         lines.append(_t(f"  语言: {lang_label}", f"  Language: {lang_label}"))
 
         session_id = self._get_session_id(e_context, fallback=session_id)

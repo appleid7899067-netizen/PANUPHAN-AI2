@@ -94,7 +94,7 @@ from channel.web.api.tasks import (  # noqa: F401
     TasksHandler,
 )
 from channel.web.api.themes import (  # noqa: F401
-    ThemeAssetHandler, ThemeImportHandler, ThemesHandler,
+    ThemeAssetHandler, ThemeCustomizeHandler, ThemeImportHandler, ThemesHandler,
 )
 from channel.web.api.update import (  # noqa: F401
     UpdateCheckHandler, UpdateStartHandler, UpdateStatusHandler, VersionHandler,
@@ -163,6 +163,7 @@ URLS = (
     '/api/themes', 'ThemesHandler',
     '/api/themes/asset', 'ThemeAssetHandler',
     '/api/themes/import', 'ThemeImportHandler',
+    '/api/themes/customize', 'ThemeCustomizeHandler',
     '/api/artifacts/delete', 'ArtifactDeleteHandler',
     '/api/artifacts', 'ArtifactsHandler',
     '/api/projects', 'ProjectsHandler',

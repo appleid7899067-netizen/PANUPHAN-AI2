@@ -284,10 +284,10 @@ def _is_onboarding_done(workspace_dir: str) -> bool:
 # ============= Template content =============
 
 def _is_en_lang() -> bool:
-    """True when the resolved UI language is English."""
+    """True when the resolved UI language is not Chinese."""
     try:
         from common import i18n
-        return i18n.get_language() == "en"
+        return not i18n.is_chinese()
     except Exception:
         return False
 
@@ -675,7 +675,7 @@ def _get_bootstrap_template() -> str:
     """
     try:
         from common import i18n
-        if i18n.get_language() == "en":
+        if not i18n.is_chinese():
             return _BOOTSTRAP_TEMPLATE_EN
     except Exception:
         pass

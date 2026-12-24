@@ -180,3 +180,7 @@ html[data-wallpaper] #sidebar {
 }
 html[data-wallpaper] .composer-card { background: rgb(var(--cw-panel) / 0.82); }
 html[data-wallpaper] .composer-card:focus-within { background: rgb(var(--cw-panel) / 0.9); }
+
+/* A theme may set --cw-font-family (themes.js): a font shipped with the theme,
+   or one the user uploaded from this device. */
+body, button, input, select, textarea { font-family: var(--cw-font-family, inherit); }

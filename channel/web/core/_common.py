@@ -428,6 +428,11 @@ def _check_auth():
         if _verify_device_token(token):
             if token == cookie:
                 _refresh_auth_cookie(token)
+            elif token:
+                # A page opened with ?token= (the app's console, a shared
+                # link) must keep its session for the subrequests that
+                # follow: those carry the cookie, not the URL.
+                _set_auth_cookie(token)
             return True
     return False
 

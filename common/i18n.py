@@ -10,6 +10,7 @@ must stay dependency-free so it can run at the earliest startup phase.
 Supported language codes (BCP 47 compliant):
   - "zh" (Simplified Chinese)
   - "zh-Hant" (Traditional Chinese, script-based tag per Unicode CLDR)
+  - "th" (Thai)
   - "en" (English)
 
 Resolution priority (highest first):
@@ -37,8 +38,9 @@ import sys
 # Supported language codes
 ZH = "zh"
 ZH_HANT = "zh-Hant"
+TH = "th"
 EN = "en"
-SUPPORTED = (ZH, ZH_HANT, EN)
+SUPPORTED = (ZH, ZH_HANT, TH, EN)
 DEFAULT_LANG = EN
 
 # Mapped Simplified to Traditional characters in this codebase.
@@ -144,6 +146,8 @@ def _normalize(raw):
     # General or Simplified Chinese variants: zh, zh-cn, zh-hans...
     if value.startswith("zh") or value.startswith("chinese"):
         return ZH
+    if value.startswith("th") or value.startswith("thai"):
+        return TH
     if value.startswith("en") or value.startswith("english"):
         return EN
     return None
@@ -241,6 +245,15 @@ def resolve_language(configured=None):
     else:
         _resolved_lang = detect_language()
     return _resolved_lang
+
+
+def is_chinese(lang=None):
+    """True when the language is one of the Chinese locales.
+
+    Callers that pick between a Chinese and an English/other branch should ask
+    this instead of comparing to "en", or a Thai build silently gets Chinese.
+    """
+    return (lang or _resolved_lang or DEFAULT_LANG) in (ZH, ZH_HANT)
 
 
 def set_language(lang):

@@ -1710,7 +1710,7 @@ class WebChannel(ChatChannel):
                 ("wechatmp", "WeChat Official Account"),
                 ("wechatmp_service", "WeChat Official Account (Service)"),
             ]
-            channels = en_channels if i18n.get_language() == "en" else zh_channels
+            channels = zh_channels if i18n.is_chinese() else en_channels
             name_width = max(len(name) for name, _ in channels)
             for idx, (name, label) in enumerate(channels, 1):
                 logger.info(f"[WebChannel]  {idx:>2}. {name:<{name_width}} - {label}")

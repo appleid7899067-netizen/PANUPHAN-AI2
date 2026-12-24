@@ -352,6 +352,34 @@ function _ctVars(colors, darkColors, dark) {
 }
 
 // Everything needed to paint one appearance of a theme; cached for <head>.
+// ---- Fonts -------------------------------------------------------------------
+// A theme may ship a font file; register it once as @font-face and expose the
+// stack as --cw-font-family, which base.css applies to the page.
+function _ctFontStack(font, theme) {
+    const raw = (font && font.family) || (theme && (theme.name || theme.id)) || 'theme';
+    const family = String(raw).replace(/["\\]/g, '').trim() || 'theme';
+    return `"${family}", ui-sans-serif, system-ui, -apple-system, "Noto Sans Thai", sans-serif`;
+}
+
+function _ctApplyThemeFont(theme) {
+    let styleEl = document.getElementById('cw-theme-font');
+    const font = theme && theme.font;
+    if (!font || !font.url) {
+        if (styleEl) styleEl.remove();
+        return;
+    }
+    const family = _ctFontStack(font, theme).split('"')[1];
+    const ext = (String(font.url).split('?')[0].split('.').pop() || '').toLowerCase();
+    const format = ext === 'woff2' ? 'woff2' : ext === 'otf' ? 'opentype' : 'truetype';
+    const css = `@font-face{font-family:"${family}";src:url("${font.url}") format("${format}");font-display:swap}`;
+    if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'cw-theme-font';
+        document.head.appendChild(styleEl);
+    }
+    if (styleEl.textContent !== css) styleEl.textContent = css;
+}
+
 function _ctResolve(theme, dark) {
     const app = dark ? theme.dark : theme.light;
     const darkColors = theme.dark && theme.dark.colors;
@@ -366,6 +394,7 @@ function _ctResolve(theme, dark) {
         vars['--cw-wallpaper-overlay'] = `rgba(${dark ? '0, 0, 0' : '255, 255, 255'}, ${opacity})`;
         if (wp.glass) vars['--cw-glass-alpha'] = dark ? '0.72' : '0.78';
     }
+    if (theme.font && theme.font.url) vars['--cw-font-family'] = _ctFontStack(theme.font, theme);
     const logo = theme.identity && theme.identity.logo;
     if (logo) vars['--cw-theme-logo'] = `url("${logo}")`;
     return { vars, wallpaper: wp ? (wp.glass ? 'glass' : 'on') : '', logo: !!logo };
@@ -394,6 +423,7 @@ function _ctCachedState(dark) {
 // from applyTheme() in theme.js on every appearance change.
 function applyColorTheme() {
     const dark = document.documentElement.classList.contains('dark');
+    _ctApplyThemeFont(getColorTheme(colorThemeId));;
     // Theme folders aren't listed until /api/themes answers (after login):
     // keep painting the cached theme instead of dropping to the default.
     if (!_ctLoaded && !colorThemes.some(th => th.id === colorThemeId)) {
@@ -651,8 +681,202 @@ function startThemeWithAgent() {
     chatInput.selectionStart = chatInput.selectionEnd = chatInput.value.length;
 }
 
+
+// ---- Customize on this device ------------------------------------------------
+// Wallpaper, font and accent written straight into the "custom" theme folder,
+// so a photo picked on the phone is one upload instead of a theme package.
+const THEME_CUSTOM_ID = 'custom';
+const THEME_ACCENT_PRESETS = ['#7c5cff', '#22b8a7', '#f97316', '#e11d48', '#0ea5e9', '#65a30d'];
+let _ctWallpaperAppearance = 'shared';
+
+function _ctCustomTheme() {
+    const theme = colorThemes.find(th => th.id === THEME_CUSTOM_ID);
+    return theme || null;
+}
+
+function openThemeCustomize() {
+    closeColorThemeMenu();
+    if (typeof closeUpdateMenu === 'function') closeUpdateMenu();
+    const overlay = document.getElementById('theme-customize-overlay');
+    if (!overlay) return;
+    _ctSyncCustomizeControls();
+    overlay.classList.remove('hidden');
+}
+
+function closeThemeCustomize() {
+    const overlay = document.getElementById('theme-customize-overlay');
+    if (overlay) overlay.classList.add('hidden');
+}
+
+function _ctCustomizeStatus(message) {
+    const el = document.getElementById('theme-customize-status');
+    if (el) el.textContent = message || '';
+}
+
+function _ctSyncCustomizeControls() {
+    const theme = _ctCustomTheme();
+    const light = (theme && theme.light) || {};
+    const dark = (theme && theme.dark) || {};
+    const wp = light.wallpaper || dark.wallpaper || {};
+    const opacity = document.getElementById('theme-wallpaper-opacity');
+    if (opacity) opacity.value = String(Math.round((wp.overlayOpacity === undefined ? 0.4 : wp.overlayOpacity) * 100));
+    const glass = document.getElementById('theme-wallpaper-glass');
+    if (glass) glass.checked = wp.glass !== false;
+
+    const select = document.getElementById('theme-font-select');
+    if (select) {
+        const own = theme && theme.font && theme.font.url ? (theme.font.family || theme.name || '') : '';
+        select.innerHTML = `<option value="">${escapeHtml(t('theme_font_system'))}</option>`
+            + (own ? `<option value="own" selected>${escapeHtml(own)}</option>` : '');
+        if (!own) select.value = '';
+    }
+
+    const accent = document.getElementById('theme-accent-input');
+    if (accent) {
+        const current = (light.colors && light.colors.accent) || (dark.colors && dark.colors.accent);
+        if (current) accent.value = current;
+    }
+    const presets = document.getElementById('theme-accent-presets');
+    if (presets && !presets.childElementCount) {
+        presets.innerHTML = THEME_ACCENT_PRESETS.map(c =>
+            `<button type="button" title="${escapeHtml(c)}" onclick="setThemeAccent('${escapeHtml(c)}')"
+                     class="w-5 h-5 rounded-full border border-black/10 dark:border-white/20 cursor-pointer"
+                     style="background:${escapeHtml(c)}"></button>`).join('');
+    }
+}
+
+async function _ctCustomizePost(fields, file) {
+    const form = new FormData();
+    form.append('theme', THEME_CUSTOM_ID);
+    Object.entries(fields || {}).forEach(([key, value]) => form.append(key, value));
+    if (file) form.append('file', file);
+    const res = await fetch('/api/themes/customize', { method: 'POST', body: form });
+    const data = await res.json().catch(() => null);
+    if (!data || data.status !== 'success') throw new Error((data && data.code) || 'failed');
+    registerColorThemes(data.themes);
+    _ctLoaded = true;
+    colorThemeId = THEME_CUSTOM_ID;
+    localStorage.setItem(COLOR_THEME_KEY, THEME_CUSTOM_ID);
+    applyColorTheme();
+    renderColorThemeMenu();
+    _ctSyncCustomizeControls();
+    return data;
+}
+
+async function _ctCustomizeRun(fields, file, okKey) {
+    _ctCustomizeStatus(t('theme_customize_saving'));
+    try {
+        await _ctCustomizePost(fields, file);
+        _ctCustomizeStatus(t(okKey || 'theme_customize_saved'));
+    } catch (e) {
+        console.warn('[theme] customize failed:', e);
+        _ctCustomizeStatus(t('theme_customize_failed'));
+    }
+}
+
+function pickThemeWallpaper(appearance) {
+    _ctWallpaperAppearance = appearance === 'dark' ? 'dark' : (appearance === 'light' ? 'light' : 'shared');
+    const input = document.getElementById('theme-wallpaper-input');
+    if (input) { input.value = ''; input.click(); }
+}
+
+function _ctWallpaperFields() {
+    const opacity = document.getElementById('theme-wallpaper-opacity');
+    const glass = document.getElementById('theme-wallpaper-glass');
+    return {
+        kind: 'wallpaper',
+        appearance: _ctWallpaperAppearance,
+        opacity: ((Number(opacity && opacity.value) || 40) / 100).toFixed(2),
+        glass: glass && glass.checked ? '1' : '0',
+    };
+}
+
+async function _ctWallpaperChosen(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    await _ctCustomizeRun(_ctWallpaperFields(), file, 'theme_wallpaper_saved');
+}
+
+function setThemeWallpaperOpacity(value) {
+    if (!_ctCustomTheme()) return;
+    _ctCustomizeRun({ ..._ctWallpaperFields(), kind: 'patch',
+        json: JSON.stringify(_ctWallpaperPatch({ overlayOpacity: (Number(value) || 0) / 100 })) });
+}
+
+function setThemeWallpaperGlass(on) {
+    if (!_ctCustomTheme()) return;
+    _ctCustomizeRun({ kind: 'patch', json: JSON.stringify(_ctWallpaperPatch({ glass: !!on })) });
+}
+
+// Opacity and glass edit whichever appearances already carry a wallpaper.
+function _ctWallpaperPatch(change) {
+    const theme = _ctCustomTheme() || {};
+    const patch = {};
+    ['light', 'dark'].forEach(name => {
+        const holder = theme[name] || {};
+        const wp = holder.wallpaper;
+        if (!wp || !wp.image) return;
+        patch[name] = { wallpaper: { ..._ctWallpaperOnly(wp), ...change } };
+    });
+    if (!Object.keys(patch).length && theme.wallpaper) {
+        patch.wallpaper = { ..._ctWallpaperOnly(theme.wallpaper), ...change };
+    }
+    return patch;
+}
+
+function _ctWallpaperOnly(wp) {
+    const out = {};
+    ['image', 'glass', 'overlayOpacity', 'focusX', 'focusY'].forEach(key => {
+        if (wp && wp[key] !== undefined) out[key] = wp[key];
+    });
+    return out;
+}
+
+async function clearThemeWallpaper() {
+    const patch = { wallpaper: null, light: { wallpaper: null }, dark: { wallpaper: null } };
+    await _ctCustomizeRun({ kind: 'patch', json: JSON.stringify(patch) }, null, 'theme_wallpaper_cleared');
+}
+
+function pickThemeFont() {
+    const input = document.getElementById('theme-font-input');
+    if (input) { input.value = ''; input.click(); }
+}
+
+async function _ctFontChosen(input) {
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const family = String(file.name || '').replace(/\.[^.]+$/, '').slice(0, 64) || 'Custom';
+    await _ctCustomizeRun({ kind: 'font', family }, file, 'theme_font_saved');
+}
+
+function selectThemeFont(value) {
+    if (value === 'own') return;
+    _ctCustomizeRun({ kind: 'patch', json: JSON.stringify({ font: null }) }, null, 'theme_font_saved');
+}
+
+function setThemeAccent(color) {
+    if (!/^#[0-9a-f]{6}$/i.test(String(color || ''))) return;
+    const input = document.getElementById('theme-accent-input');
+    if (input) input.value = color;
+    const patch = { light: { colors: { accent: color } }, dark: { colors: { accent: color } } };
+    _ctCustomizeRun({ kind: 'patch', json: JSON.stringify(patch) }, null, 'theme_accent_saved');
+}
+
+function resetThemeAccent() {
+    const patch = { light: { colors: { accent: null } }, dark: { colors: { accent: null } } };
+    _ctCustomizeRun({ kind: 'patch', json: JSON.stringify(patch) }, null, 'theme_accent_saved');
+}
+
+function _bindThemeCustomize() {
+    const wallpaper = document.getElementById('theme-wallpaper-input');
+    if (wallpaper) wallpaper.addEventListener('change', () => _ctWallpaperChosen(wallpaper));
+    const font = document.getElementById('theme-font-input');
+    if (font) font.addEventListener('change', () => _ctFontChosen(font));
+}
+
 // auth.js loads after this file; wait until every script has run.
 document.addEventListener('DOMContentLoaded', () => {
     _bindThemeAddModal();
+    _bindThemeCustomize();
     requestAuthGatedStart(() => loadColorThemes(true));
 });

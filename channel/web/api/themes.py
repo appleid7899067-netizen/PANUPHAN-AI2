@@ -26,6 +26,7 @@ import web
 from channel.web.core._common import (
     _first_value, _multipart_lists, _read_uploaded_file_bytes_limited, _require_auth,
 )
+from common.atomic_write import write_bytes_atomic, write_json_atomic
 from common.log import logger
 
 IMAGE_MIME = {
@@ -36,9 +37,18 @@ IMAGE_MIME = {
     ".svg": "image/svg+xml",
     ".gif": "image/gif",
 }
+FONT_MIME = {
+    ".ttf": "font/ttf",
+    ".otf": "font/otf",
+    ".woff2": "font/woff2",
+}
 # Images picked up from a theme folder when theme.json doesn't name them.
 WALLPAPER_FILES = ("wallpaper.jpg", "wallpaper.jpeg", "wallpaper.png", "wallpaper.webp")
 LOGO_FILES = ("logo.png", "logo.svg", "logo.webp", "logo.jpg", "logo.jpeg")
+FONT_FILES = ("font.woff2", "font.ttf", "font.otf")
+MAX_FONT_BYTES = 8 * 1024 * 1024
+# The folder the console's own "customize" panel writes into when none is named.
+CUSTOM_THEME_ID = "custom"
 
 MAX_JSON_BYTES = 256 * 1024
 MAX_IMAGE_BYTES = 16 * 1024 * 1024
@@ -79,12 +89,39 @@ def _image_path(folder: str, rel: str):
 
 def _asset_url(folder: str, rel: str):
     full = _image_path(folder, rel)
-    if not full:
+    return _file_url(folder, full) if full else None
+
+
+def _font_path(folder: str, rel: str):
+    full = _inside(folder, rel)
+    if not full or os.path.splitext(full)[1].lower() not in FONT_MIME:
         return None
+    try:
+        size = os.path.getsize(full)
+    except OSError:
+        return None
+    return full if 0 < size <= MAX_FONT_BYTES else None
+
+
+def _file_url(folder: str, full: str):
+    """Asset URL for an already-validated file inside a theme folder."""
     rel_path = os.path.relpath(full, os.path.realpath(folder)).replace(os.sep, "/")
     version = int(os.path.getmtime(full))
     return (f"/api/themes/asset?theme={quote(os.path.basename(folder))}"
             f"&file={quote(rel_path)}&v={version}")
+
+
+def _font_url(folder: str, rel: str):
+    full = _font_path(folder, rel)
+    return _file_url(folder, full) if full else None
+
+
+def _first_font(folder: str) -> str:
+    for name in FONT_FILES:
+        url = _font_url(folder, name)
+        if url:
+            return url
+    return ""
 
 
 def _first_asset(folder: str, names) -> str:
@@ -124,6 +161,21 @@ def _link_assets(theme: dict, folder: str) -> None:
         url = _first_asset(folder, LOGO_FILES)
         if url:
             theme["identity"] = {**(identity or {}), "logo": url}
+    font = theme.get("font") if isinstance(theme.get("font"), dict) else None
+    url = _font_url(folder, font.get("file")) if font and isinstance(font.get("file"), str) else None
+    if not url:
+        url = _first_font(folder)
+        if url and font is None:
+            # A font dropped into the folder without being named: use it, and
+            # name it after the theme so the stack has something to fall back on.
+            theme["font"] = {"family": theme.get("name") or theme.get("id") or os.path.basename(folder)}
+            font = theme["font"]
+    if font is not None:
+        if url:
+            font["url"] = url
+        else:
+            font.pop("url", None)
+            font.pop("file", None)
 
 
 def _read_theme_json(folder: str):
@@ -339,23 +391,168 @@ class ThemesHandler:
 
 
 class ThemeAssetHandler:
-    """GET /api/themes/asset?theme=<folder>&file=<path> -> the image."""
+    """GET /api/themes/asset?theme=<folder>&file=<path> -> an image or a font."""
 
     def GET(self):
         _require_auth()
         params = web.input(theme="", file="")
         folder = _inside(themes_dir(), params.theme) if "/" not in params.theme else None
-        path = _image_path(folder, params.file) if folder and not params.theme.startswith(".") else None
+        usable = folder and not params.theme.startswith(".")
+        path = _image_path(folder, params.file) if usable else None
+        if not path:
+            path = _font_path(folder, params.file) if usable else None
         if not path:
             raise web.notfound()
         with open(path, "rb") as f:
             data = f.read()
-        web.header('Content-Type', IMAGE_MIME[os.path.splitext(path)[1].lower()])
+        ext = os.path.splitext(path)[1].lower()
+        web.header('Content-Type', (IMAGE_MIME.get(ext) or FONT_MIME[ext]))
         # SVGs can carry script; keep them inert when opened directly.
         web.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'")
         web.header('X-Content-Type-Options', 'nosniff')
         web.header('Cache-Control', 'private, max-age=86400')
         return data
+
+
+class ThemeCustomizeHandler:
+    """POST /api/themes/customize -> edit a theme in place from the console.
+
+    One multipart request carries a file (wallpaper, logo, font) or a JSON
+    patch, so picking a photo on a phone is a single round trip. Fields:
+
+      theme       folder to write; "custom" when omitted, created if missing
+      kind        wallpaper | logo | font | patch
+      appearance  shared | light | dark (wallpaper only)
+      family      font family name to use in the stack (font only)
+      glass       "1"/"0" translucent surfaces over the wallpaper
+      opacity     0..1 strength of the overlay between text and wallpaper
+      json        object merged into theme.json (kind=patch)
+      file        the upload
+    """
+
+    def POST(self):
+        _require_auth()
+        web.header('Content-Type', 'application/json; charset=utf-8')
+        try:
+            params = _multipart_lists(64)
+            theme_id = (_first_value(params, "theme", "") or CUSTOM_THEME_ID).strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", theme_id) or theme_id == "default":
+                return json.dumps({"status": "error", "code": "bad_theme"})
+            raw_patch = _first_value(params, "json", "") or ""
+            kind = (_first_value(params, "kind", "") or "").strip() or ("patch" if raw_patch else "")
+            if kind not in ("wallpaper", "logo", "font", "patch"):
+                return json.dumps({"status": "error", "code": "bad_kind"})
+
+            folder = _inside(themes_dir(), theme_id)
+            if not folder:
+                return json.dumps({"status": "error", "code": "bad_theme"})
+            os.makedirs(folder, exist_ok=True)
+            theme = _read_theme_json(folder) or {}
+            theme.setdefault("id", theme_id)
+            theme.setdefault("name", theme_id)
+
+            if kind == "patch":
+                try:
+                    patch = json.loads(raw_patch) if raw_patch else {}
+                except ValueError:
+                    return json.dumps({"status": "error", "code": "bad_json"})
+                if not isinstance(patch, dict):
+                    return json.dumps({"status": "error", "code": "bad_json"})
+                _deep_merge(theme, patch)
+
+            if kind in ("wallpaper", "logo", "font"):
+                upload = self._upload(params)
+                if upload is None:
+                    return json.dumps({"status": "error", "code": "no_file"})
+                name, data = upload
+                ext = os.path.splitext(name)[1].lower()
+                allowed = FONT_MIME if kind == "font" else IMAGE_MIME
+                limit = MAX_FONT_BYTES if kind == "font" else MAX_IMAGE_BYTES
+                if ext not in allowed:
+                    return json.dumps({"status": "error", "code": "bad_type", "ext": ext})
+                if not data or len(data) > limit:
+                    return json.dumps({"status": "error", "code": "too_large"})
+
+                if kind == "font":
+                    self._replace(folder, "font", ext)
+                    target = f"font{ext}"
+                    family = (_first_value(params, "family", "") or "").strip()[:64]
+                    theme["font"] = {"family": family or str(theme.get("name") or theme_id), "file": target}
+                elif kind == "logo":
+                    self._replace(folder, "logo", ext, names=LOGO_FILES)
+                    target = f"logo{ext}"
+                    identity = theme.get("identity") if isinstance(theme.get("identity"), dict) else {}
+                    theme["identity"] = {**identity, "logo": target}
+                else:
+                    appearance = (_first_value(params, "appearance", "") or "shared").strip()
+                    if appearance not in ("shared", "light", "dark"):
+                        return json.dumps({"status": "error", "code": "bad_appearance"})
+                    stem = "wallpaper" if appearance == "shared" else f"wallpaper-{appearance}"
+                    self._replace(folder, stem, ext, names=WALLPAPER_FILES)
+                    target = f"{stem}{ext}"
+                    entry = {"image": target}
+                    glass = _first_value(params, "glass", "")
+                    if glass != "":
+                        entry["glass"] = str(glass).lower() in ("1", "true", "on")
+                    opacity = _first_value(params, "opacity", "")
+                    if opacity != "":
+                        try:
+                            entry["overlayOpacity"] = min(1.0, max(0.0, float(opacity)))
+                        except (TypeError, ValueError):
+                            return json.dumps({"status": "error", "code": "bad_opacity"})
+                    if appearance == "shared":
+                        theme["wallpaper"] = entry
+                    else:
+                        holder = theme.get(appearance) if isinstance(theme.get(appearance), dict) else {}
+                        theme[appearance] = {**holder, "wallpaper": entry}
+
+                write_bytes_atomic(os.path.join(folder, target), data)
+
+            write_json_atomic(os.path.join(folder, "theme.json"), theme)
+            themes = load_themes()
+            saved = next((t for t in themes if t.get("id") == theme_id), None)
+            return json.dumps({"status": "success", "theme": saved, "themes": themes},
+                              ensure_ascii=False)
+        except Exception as e:
+            logger.warning(f"[WebChannel] Theme customize failed: {e}")
+            return json.dumps({"status": "error", "code": "failed"})
+
+    @staticmethod
+    def _upload(params):
+        files = params.get("file") or []
+        for file_obj in files:
+            if file_obj is None or isinstance(file_obj, str):
+                continue
+            name = getattr(file_obj, "filename", "") or ""
+            return name, _read_uploaded_file_bytes_limited(file_obj, MAX_FONT_BYTES + MAX_IMAGE_BYTES)
+        return None
+
+    @staticmethod
+    def _replace(folder: str, stem: str, ext: str, names=None) -> None:
+        """Drop earlier uploads of the same slot so the newest one is the only one."""
+        candidates = set(names or ()) | {
+            f"{stem}{e}" for e in (*IMAGE_MIME.keys(), *FONT_MIME.keys())
+        }
+        for name in candidates:
+            if name == f"{stem}{ext}":
+                continue
+            stale = _inside(folder, name)
+            if stale and os.path.isfile(stale):
+                try:
+                    os.remove(stale)
+                except OSError:
+                    pass
+
+
+def _deep_merge(dst: dict, src: dict) -> None:
+    """Merge ``src`` into ``dst``; nested objects merge, everything else replaces."""
+    for key, value in src.items():
+        if value is None:
+            dst.pop(key, None)
+        elif isinstance(value, dict) and isinstance(dst.get(key), dict):
+            _deep_merge(dst[key], value)
+        else:
+            dst[key] = value
 
 
 class ThemeImportHandler:

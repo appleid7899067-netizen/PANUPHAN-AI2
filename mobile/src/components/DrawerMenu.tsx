@@ -6,6 +6,7 @@ import {
   faChevronLeft,
   faChevronUp,
   faGear,
+  faGlobe,
   faMobileScreen,
   faPlus,
   faServer,
@@ -19,6 +20,8 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {ChatFile} from '../files/chatFile';
 import {tr, trf} from '../i18n';
 import {useLocalDeviceName} from '../kernel/localKernel';
+import {http} from '../api/http';
+import {serverUrl} from '../api/cowApi';
 import {menuSections, type MenuEntry, type MenuRoute} from '../navigation/menuViews';
 import type {SessionItem} from '../protocol/events';
 import {useLinkStore} from '../store/linkStore';
@@ -37,6 +40,12 @@ import {SHEET_DISMISS_MS} from './Sheet';
 import {SpaceHeader, SpaceMore} from './SpaceHeader';
 
 /** Pages the version sheet in the footer leads to. */
+/** The bundled web console, with this server's token so it opens signed in. */
+function consoleUrl(): string {
+  const token = http.getToken();
+  return `${serverUrl('/')}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+}
+
 type AboutKey = 'Version' | 'Logs' | 'MenuEditor';
 
 export type DrawerRoute = MenuRoute | AboutKey;
@@ -195,6 +204,14 @@ export function DrawerMenu({
             {versionLabel}
           </Text>
           <Icon icon={faChevronUp} size={9} color={t.t3} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={tr('menu_console')}
+          hitSlop={4}
+          onPress={() => onOpenLink(tr('menu_console'), consoleUrl(), false)}
+          style={({pressed}) => [styles.gear, pressed && styles.pressed]}>
+          <Icon icon={faGlobe} size={16} color={t.t2} />
         </Pressable>
         <Pressable
           accessibilityRole="button"

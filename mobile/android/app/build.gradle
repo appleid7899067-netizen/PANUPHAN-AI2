@@ -56,9 +56,11 @@ react {
 }
 
 /**
- * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
+ * Run R8 on release builds. Off in the React Native template, which leaves 21 MB of
+ * unshrunk dex in the APK; the keep rules that R8 needs live in proguard-rules.pro.
+ * Set -PcowMinify=false to fall back to the template behaviour if a device crashes.
  */
-def enableProguardInReleaseBuilds = false
+def enableProguardInReleaseBuilds = (findProperty("cowMinify") ?: "true").toString().toBoolean()
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -186,6 +188,7 @@ android {
                 signingConfig signingConfigs.release
             }
             minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
     }

@@ -124,6 +124,12 @@ gradle.taskGraph.whenReady { graph ->
  * meant for one can leave it out with -PcowAppControl=false.
  */
 def appControl = (findProperty("cowAppControl") ?: "true").toString().toBoolean()
+/**
+ * The embedded Python runtime is most of the package and a phone only needs its own ABI.
+ * Build a single-ABI APK with -PcowAbi=arm64-v8a (phones) or x86_64 (emulators); the default
+ * keeps both, which is what the store-style universal build uses.
+ */
+def cowAbis = (findProperty("cowAbi") ?: "arm64-v8a,x86_64").toString().split(",")*.trim().findAll { it }
 
 android {
     ndkVersion rootProject.ext.ndkVersion
@@ -142,8 +148,9 @@ android {
         versionName findProperty('cowAppVersion') ?: new groovy.json.JsonSlurper().parse(file("../../package.json")).version
         ndk {
             // The embedded Python runtime (3.12+) only ships 64-bit builds.
-            abiFilters "arm64-v8a", "x86_64"
+            abiFilters(*cowAbis)
         }
+
     }
     sourceSets {
         main {

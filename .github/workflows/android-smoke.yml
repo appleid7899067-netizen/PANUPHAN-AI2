@@ -37,16 +37,23 @@ jobs:
         working-directory: mobile
         run: npm ci
 
-      - name: Build x86_64 debug APK
+      # The debug variant ships without a JS bundle (it expects Metro), so the only
+      # meaningful smoke test builds release and signs it with the debug key.
+      - name: Build x86_64 release APK
         working-directory: mobile/android
+        env:
+          COW_RELEASE_STORE_FILE: ${{ github.workspace }}/mobile/android/app/debug.keystore
+          COW_RELEASE_STORE_PASSWORD: android
+          COW_RELEASE_KEY_ALIAS: androiddebugkey
+          COW_RELEASE_KEY_PASSWORD: android
         run: |
-          bash ./gradlew :app:assembleDebug \
+          bash ./gradlew :app:assembleRelease \
             -PreactNativeArchitectures=x86_64 -PcowAbi=x86_64 \
             -PcowPython="$(command -v python)" --console=plain
 
       - name: Check the APK carries its JS bundle
         run: |
-          APK=mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          APK=mobile/android/app/build/outputs/apk/release/app-release.apk
           python - "$APK" <<'PY'
           import sys, zipfile
           names = zipfile.ZipFile(sys.argv[1]).namelist()
@@ -75,7 +82,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb logcat -c
-            adb install -r mobile/android/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell am start -n ai.panuphan.app/.MainActivity
             sleep 40
             adb shell screencap -p /sdcard/screen.png && adb pull /sdcard/screen.png screen.png

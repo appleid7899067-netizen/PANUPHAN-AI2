@@ -75,16 +75,18 @@ jobs:
       - name: Run the app on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
-          target: google_apis
+          api-level: 30
+          target: default
           arch: x86_64
+          ram-size: 4096
+          emulator-boot-timeout: 900
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb logcat -c
             adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
             adb shell am start -n ai.panuphan.app/.MainActivity
-            sleep 40
+            sleep 60
             adb shell screencap -p /sdcard/screen.png && adb pull /sdcard/screen.png screen.png
             adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml ui.xml
             adb logcat -d > logcat.txt

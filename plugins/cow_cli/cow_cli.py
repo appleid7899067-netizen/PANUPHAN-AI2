@@ -23,6 +23,7 @@ from plugins import Plugin, Event, EventContext, EventAction
 from bridge.context import ContextType
 from bridge.reply import Reply, ReplyType
 from common.atomic_write import write_json_atomic
+from common import brand
 from common.deployment import is_mobile
 from common.log import logger
 from common.utils import tail_lines
@@ -73,7 +74,7 @@ DEFAULT_ALIASES = {
 
 def _app_name() -> str:
     """Product name shown in command output; a desktop build may rename it."""
-    return (os.environ.get("COW_APP_NAME") or "").strip() or "CowAgent"
+    return (os.environ.get("COW_APP_NAME") or "").strip() or brand.APP_NAME
 
 
 # Skills whose install is still running in a worker thread, keyed by

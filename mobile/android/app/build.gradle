@@ -132,7 +132,7 @@ android {
 
     namespace "ai.cowagent.app"
     defaultConfig {
-        applicationId "ai.cowagent.app"
+        applicationId "ai.panuphan.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Minutes since 1970: every build is newer than the last, so phone installers update in place.

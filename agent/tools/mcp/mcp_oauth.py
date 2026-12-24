@@ -28,6 +28,7 @@ import urllib.error
 from typing import Optional
 
 from common.log import logger
+from common import brand
 
 
 # ------------------------------------------------------------------
@@ -328,7 +329,7 @@ class OAuthHandler:
     """Drives the OAuth flow and token lifecycle for a single MCP server."""
 
     def __init__(self, server_name: str, resource_url: str, redirect_uri: str,
-                 scope: str = "", client_name: str = "CowAgent"):
+                 scope: str = "", client_name: str = brand.APP_NAME):
         self.server_name = server_name
         self.resource_url = resource_url
         self.redirect_uri = redirect_uri

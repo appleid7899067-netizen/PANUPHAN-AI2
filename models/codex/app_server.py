@@ -10,6 +10,7 @@ from threading import Thread
 import time
 
 from common.atomic_write import write_json_atomic
+from common import brand
 from common.log import logger
 from models.codex.install import find_codex
 
@@ -177,7 +178,7 @@ class AppServer:
         self._stderr_reader.start()
         try:
             self.request("initialize", {
-                "clientInfo": {"name": "cowagent", "title": "CowAgent", "version": "1.0.0"},
+                "clientInfo": {"name": brand.APP_SLUG, "title": brand.APP_NAME, "version": "1.0.0"},
                 "capabilities": {"experimentalApi": True},
             })
             self._send({"method": "initialized"})

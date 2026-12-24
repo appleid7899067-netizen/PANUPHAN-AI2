@@ -31,6 +31,7 @@ from agent.tools.base_tool import BaseTool, ToolResult
 from agent.tools.utils.credentials import DENIED_MESSAGE, is_credential_path
 from agent.tools.utils.url_safety import validate_url_safe, safe_get
 from common import const
+from common import brand
 from common.log import logger
 from common.media_download import MAX_IMAGE_BYTES, MediaTooLargeError, read_response
 from common.utils import expand_path
@@ -101,7 +102,7 @@ _OPENAI_MODEL_PREFIXES = ("gpt-", "o1-", "o3-", "o4-", "chatgpt-")
 _PROVIDER_ID_TO_DISPLAY = {
     "openai": "OpenAI",
     "linkai": "LinkAI",
-    "cowagent": "CowAgent",
+    "cowagent": brand.APP_NAME,
     "moonshot": "Moonshot",
     "doubao": "Doubao",
     "dashscope": "DashScope",
@@ -724,7 +725,7 @@ class Vision(BaseTool):
         if not api_key:
             return None
         return VisionProvider(
-            name="CowAgent",
+            name=brand.APP_NAME,
             api_key=api_key,
             api_base=self._ensure_v1(api_base),
             model_override=preferred_model or _COWAGENT_VISION_MODEL,

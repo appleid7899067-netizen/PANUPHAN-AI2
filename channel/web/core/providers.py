@@ -15,6 +15,7 @@ handlers to each other.
 from collections import OrderedDict
 
 from common import const
+from common import brand
 from models.codex.app_server import cached_models
 
 
@@ -156,7 +157,7 @@ PROVIDER_MODELS = OrderedDict([
         "models": [],
     }),
     ("cowagent", {
-        "label": "CowAgent",
+        "label": brand.APP_NAME,
         "api_key_field": "cowagent_api_key",
         "api_base_key": "cowagent_api_base",
         "api_base_default": const.COWAGENT_API_BASE_CN,

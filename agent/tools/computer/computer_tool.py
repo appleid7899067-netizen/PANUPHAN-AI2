@@ -10,6 +10,7 @@ from agent.guest.contacts import is_admin_turn
 from agent.tools.base_tool import BaseTool, ToolResult
 from agent.tools.computer.activity import activity
 from common.deployment import is_desktop, is_mobile
+from common import brand
 from common.log import logger
 
 ACTIONS = ("open", "screen", "click", "type", "key", "scroll", "screenshot")
@@ -456,7 +457,7 @@ def _host_app() -> str:
 
 def _fail(code: str) -> ToolResult:
     # macOS grants these permissions to the app CowAgent runs in: its own, or the terminal it was started from.
-    host = "CowAgent" if is_desktop() else _host_app() or "the terminal app CowAgent runs in"
+    host = brand.APP_NAME if is_desktop() else _host_app() or f"the terminal app {brand.APP_NAME} runs in"
     return ToolResult.fail(f"Error: {_ERRORS[code].replace('{host}', host)}")
 
 

@@ -33,6 +33,7 @@ from urllib.parse import urlparse
 import requests
 
 from common.log import logger
+from common import brand
 from common.deployment import is_desktop
 
 
@@ -49,7 +50,7 @@ class _KeepAliveOnlyStream(Exception):
     """Raised when a stream has sent only comments for too long."""
 
 
-_APP_TITLE = "CowAgent"
+_APP_TITLE = brand.APP_NAME
 _APP_REFERER = "https://github.com/zhayujie/CowAgent"
 
 

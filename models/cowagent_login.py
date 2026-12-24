@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 import requests
 
 from common.log import logger
+from common import brand
 
 _TIMEOUT = 15
 _NETWORK_RETRIES = 5
@@ -92,7 +93,7 @@ class CowAgentLogin:
 
     def _request_code(self, api_base, params):
         body = {
-            "name": (params.get("name") or f"CowAgent · {platform.system() or 'Device'}")[:60],
+            "name": (params.get("name") or f"{brand.APP_NAME} · {platform.system() or 'Device'}")[:60],
             "platform": (params.get("platform") or "server")[:32],
         }
         if params.get("app_version"):

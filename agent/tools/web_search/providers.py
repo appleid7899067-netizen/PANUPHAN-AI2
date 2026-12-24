@@ -13,6 +13,7 @@ never see them.
 import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional, Tuple
+from common import brand
 
 
 def _text(value) -> str:
@@ -117,7 +118,7 @@ PROVIDERS: Tuple[SearchProvider, ...] = (
                    env="QIANFAN_API_KEY", accepts_freshness=True),
     SearchProvider("zhipu", "GLM", label_zh="智谱", config_key="zhipu_ai_api_key", env="ZHIPUAI_API_KEY",
                    accepts_freshness=True),
-    SearchProvider("cowagent", "CowAgent", config_key="cowagent_api_key", env="COWAGENT_API_KEY",
+    SearchProvider("cowagent", brand.APP_NAME, config_key="cowagent_api_key", env="COWAGENT_API_KEY",
                    accepts_freshness=True, accepts_summary=True),
     SearchProvider("linkai", "LinkAI", config_key="linkai_api_key", env="LINKAI_API_KEY",
                    accepts_freshness=True, accepts_summary=True),

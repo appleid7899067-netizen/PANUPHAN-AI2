@@ -18,6 +18,7 @@ import time
 from typing import Callable, Dict, List, Optional, Tuple
 
 from common.log import logger
+from common import brand
 
 from agent.external import permission, resume
 from agent.external.acp import AUTH_REQUIRED, PROTOCOL_VERSION, AcpConnection, AcpError, text_of
@@ -406,7 +407,7 @@ class ExternalSession:
                         "fs": {"readTextFile": False, "writeTextFile": False},
                         "terminal": False,
                     },
-                    "clientInfo": {"name": "cowagent", "title": "CowAgent", "version": _client_version()},
+                    "clientInfo": {"name": brand.APP_SLUG, "title": brand.APP_NAME, "version": _client_version()},
                 }, timeout=STARTUP_TIMEOUT) or {}
                 version = init.get("protocolVersion")
                 if version != PROTOCOL_VERSION:

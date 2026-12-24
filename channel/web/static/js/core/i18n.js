@@ -3680,7 +3680,7 @@ const I18N = {
         assets_err_git_missing: 'Repository not found', assets_err_upgrade: 'The other device runs a PANUPHAN AI without sync; upgrade it first',
         assets_err_unreachable: 'Can\'t reach it right now; will retry', assets_err_generic: 'That did not work; try again later',
         assets_err_fill: 'Fill in every field', assets_err_locked: 'Too many attempts; try again later',
-        assets_err_join_unreachable: 'Can\'t reach that address. Check the address and port, and that CowAgent runs there',
+        assets_err_join_unreachable: 'Can\'t reach that address. Check the address and port, and that PANUPHAN AI runs there',
         assets_err_is_hub: 'Other devices sync with this one, so it cannot join another',
         assets_err_is_client: 'That device syncs with another one; join that one instead', assets_err_already: 'This device already syncs',
         assets_err_changed_since: 'Changed again since, so not undone automatically: {files}. Restore them one by one below.',
@@ -3923,11 +3923,7 @@ function applyI18n() {
         el.classList.add('opacity-0');
     });
     _syncLangControls();
-    // Point the docs link to the locale-specific documentation site.
-    const docsLink = document.getElementById('docs-link');
-    if (docsLink) docsLink.href = currentLang === 'zh' ? 'https://docs.cowagent.ai/zh' : 'https://docs.cowagent.ai';
-    const websiteLink = document.getElementById('website-link');
-    if (websiteLink) websiteLink.href = currentLang === 'zh' ? 'https://cowagent.cn' : 'https://cowagent.ai';
+    // Docs and website links are fixed by the header template.
     // Workspace panel content is rendered by JS, not data-i18n attributes.
     if (typeof relocalizeWorkspacePanel === 'function') relocalizeWorkspacePanel();
 }

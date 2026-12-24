@@ -144,7 +144,7 @@ def pair(url, no_wait):
     urls = res.get("urls") or []
     instance = res.get("instance") or {}
     minutes = max(1, int(res.get("expires_in") or 300) // 60)
-    title = instance.get("name") or "CowAgent"
+    title = instance.get("name") or brand.APP_NAME
     if instance.get("version"):
         title += f" (v{instance['version']})"
 

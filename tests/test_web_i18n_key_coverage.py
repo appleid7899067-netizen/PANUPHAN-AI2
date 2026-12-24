@@ -24,6 +24,23 @@ _USED_RE = re.compile(r"""\bt\(\s*['"]([A-Za-z_]\w*)['"]""")
 _ATTR_RE = re.compile(r'data-i18n(?:-\w+)?="([A-Za-z_]\w*)"')
 
 
+_PARTIAL_RE = re.compile(r"PARTIAL_LOCALES\s*=\s*new Set\(\[([^\]]*)\]\)")
+
+
+def _partial_locales():
+    """Locales i18n.js declares as intentionally incomplete.
+
+    A partial locale falls back to `en` for anything it does not define, so it
+    is exempt from full coverage — but every key it does define must exist in
+    `en`, otherwise the value can never be reached.
+    """
+    src = open(I18N, encoding="utf-8").read()
+    m = _PARTIAL_RE.search(src)
+    if not m:
+        return set()
+    return {name.strip().strip("'\"") for name in m.group(1).split(",") if name.strip()}
+
+
 def _locale_blocks():
     src = open(I18N, encoding="utf-8").read()
     starts = [(m.start(), m.group(1)) for m in
@@ -61,8 +78,19 @@ def test_every_used_key_exists_in_every_locale():
     used = _used_keys()
     assert len(used) > 500, "the scanner probably broke: too few keys found"
 
+    partial = _partial_locales()
+    unknown = partial - set(blocks)
+    assert not unknown, f"PARTIAL_LOCALES names a locale that does not exist: {sorted(unknown)}"
+
     missing = {}
+    unreachable = {}
     for locale, defined in blocks.items():
+        if locale in partial:
+            # Nothing it defines may be a key the console never asks for.
+            stray = sorted(k for k in defined if k not in used and k not in blocks["en"])
+            if stray:
+                unreachable[locale] = stray[:5]
+            continue
         gap = sorted(key for key in used if key not in defined)
         if gap:
             missing[locale] = {key: sorted(used[key])[:2] for key in gap}
@@ -70,6 +98,9 @@ def test_every_used_key_exists_in_every_locale():
     assert not missing, "keys used by the console but not defined:\n" + "\n".join(
         f"  {locale}: " + ", ".join(f"{k} ({v[0] if v else '?'})" for k, v in gap.items())
         for locale, gap in missing.items()
+    )
+    assert not unreachable, "partial locales define keys that exist in no locale:\n" + "\n".join(
+        f"  {locale}: {', '.join(keys)}" for locale, keys in unreachable.items()
     )
 
 
@@ -79,6 +110,9 @@ def test_every_used_key_exists_in_every_locale():
 ])
 def test_the_composed_keys_the_views_build_also_exist(prefix, suffixes):
     blocks = _locale_blocks()
+    partial = _partial_locales()
     for locale, defined in blocks.items():
+        if locale in partial:
+            continue
         gap = [s for s in suffixes if prefix + s not in defined]
         assert not gap, f"{locale} is missing {[prefix + g for g in gap]}"

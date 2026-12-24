@@ -2553,6 +2553,21 @@ const I18N = {
         shares_logs_deleted: '訪客已刪除',
         shares_logs_event_clear: '訪客清除了上下文', shares_logs_event_deleted: '訪客刪除了這個對話',
         },
+    th: {
+        nav_chat: 'แชท', nav_manage: 'จัดการ', nav_monitor: 'มอนิเตอร์',
+        menu_chat: 'แชท', menu_agents: 'เอเจนต์', menu_config: 'ตั้งค่า',
+        menu_skills: 'ความสามารถ', menu_logs: 'บันทึก', menu_memory: 'ความจำ',
+        menu_knowledge: 'องค์ความรู้', menu_tasks_all: 'งาน', menu_channels: 'การเชื่อมต่อ',
+        menu_edit: 'ปรับแต่งเมนู',
+        inbox_title: 'กล่องขาเข้า', inbox_open_board: 'เปิดบอร์ด',
+        devices_title: 'อุปกรณ์', devices_manage_ellipsis: 'จัดการอุปกรณ์…',
+        devices_connect_other_ellipsis: 'เชื่อมต่ออุปกรณ์อื่น…',
+        session_history: 'ประวัติ', new_chat: 'แชทใหม่', logout: 'ออกจากระบบ',
+        theme_picker: 'ธีม', theme_add: 'ธีมกำหนดเอง…',
+        update_check: 'ตรวจสอบอัปเดต', update_changelog: 'บันทึกเวอร์ชัน',
+        welcome_subtitle: 'ฉันช่วยตอบคำถาม จัดการเครื่องของคุณ สร้างและเรียกใช้สกิล และเติบโตต่อเนื่องด้วย<br>ความจำระยะยาวและฐานความรู้ส่วนตัว',
+        save: 'บันทึก', cancel: 'ยกเลิก', delete: 'ลบ',
+    },
     en: {
         chat_scroll_to_bottom: 'Scroll to bottom',
         theme_picker: 'Theme',
@@ -3828,6 +3843,12 @@ const I18N = {
     }
 };
 
+// Locales that intentionally ship a partial table and fall back to `en` for
+// every key they do not define yet. Remove an entry once it is complete:
+// tests/test_web_i18n_key_coverage.py requires full coverage of every locale
+// that is not listed here, and forbids unknown keys in the partial ones.
+const PARTIAL_LOCALES = new Set(['th']);
+
 // Resolve language by priority: user choice (localStorage) -> backend-detected
 // (cow_lang) -> browser language -> 'zh'. Shares __cowResolveLang__ defined in
 // chat.html; falls back to a local resolver if loaded standalone.
@@ -3843,6 +3864,7 @@ let currentLang = (typeof window.__cowResolveLang__ === 'function')
             // Then Simplified Chinese
             if (v.indexOf('zh') === 0) return 'zh';
             if (v.indexOf('en') === 0) return 'en';
+            if (v.indexOf('th') === 0) return 'th';
             return '';
         };
         return norm(localStorage.getItem('cow_lang'))
@@ -3958,6 +3980,7 @@ function updateLangControls() {
         if (textEl) {
             if (currentLang === 'zh-Hant') textEl.textContent = '繁體中文';
             else if (currentLang === 'zh') textEl.textContent = '简体中文';
+            else if (currentLang === 'th') textEl.textContent = 'ไทย';
             else textEl.textContent = 'English';
         }
         sel.querySelectorAll('.cfg-dropdown-item').forEach(i => {
@@ -3973,6 +3996,7 @@ function _syncLangControls() {
     if (langLabel) {
         if (currentLang === 'zh-Hant') langLabel.textContent = '繁';
         else if (currentLang === 'zh') langLabel.textContent = '简';
+        else if (currentLang === 'th') langLabel.textContent = 'ท';
         else langLabel.textContent = 'EN';
     }
     document.querySelectorAll('#lang-menu .lang-menu-item').forEach(item => {

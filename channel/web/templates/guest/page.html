@@ -61,6 +61,7 @@
         if (v === 'zh-hant' || v.indexOf('zh-hant-') === 0 || v === 'zh-tw' || v === 'zh-hk') return 'zh-Hant';
         if (v.indexOf('zh') === 0) return 'zh';
         if (v.indexOf('en') === 0) return 'en';
+        if (v.indexOf('th') === 0) return 'th';
         return '';
     };
     // The page's own language, if it has one; otherwise the visitor's browser

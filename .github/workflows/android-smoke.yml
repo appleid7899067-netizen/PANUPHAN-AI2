@@ -1,0 +1,113 @@
+name: Android smoke test
+
+# Builds an x86_64 debug APK and opens it on a real emulator: install, launch,
+# screenshot, logcat. A build that merely compiles proves nothing — this job
+# fails when the app crashes on start.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/android/**"
+      - "mobile/src/**"
+      - ".github/workflows/android-smoke.yml"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Install mobile deps
+        working-directory: mobile
+        run: npm ci
+
+      # The debug variant ships without a JS bundle (it expects Metro), so the only
+      # meaningful smoke test builds release and signs it with the debug key.
+      - name: Build x86_64 release APK
+        working-directory: mobile/android
+        env:
+          COW_RELEASE_STORE_FILE: ${{ github.workspace }}/mobile/android/app/debug.keystore
+          COW_RELEASE_STORE_PASSWORD: android
+          COW_RELEASE_KEY_ALIAS: androiddebugkey
+          COW_RELEASE_KEY_PASSWORD: android
+        run: |
+          bash ./gradlew :app:assembleRelease \
+            -PreactNativeArchitectures=x86_64 -PcowAbi=x86_64 \
+            -PcowPython="$(command -v python)" --console=plain
+
+      - name: Check the APK carries its JS bundle
+        run: |
+          APK=mobile/android/app/build/outputs/apk/release/app-release.apk
+          python - "$APK" <<'PY'
+          import sys, zipfile
+          names = zipfile.ZipFile(sys.argv[1]).namelist()
+          missing = [p for p in ("assets/index.android.bundle", "assets/cow-kernel/app.py")
+                     if not any(n == p or n.startswith(p) for n in names)]
+          if missing:
+              sys.exit(f"missing from the APK: {missing}")
+          print("bundle + kernel present")
+          PY
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger
+          sudo chmod 666 /dev/kvm || true
+          ls -l /dev/kvm
+
+      - name: Run the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          ram-size: 4096
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            adb logcat -c
+            adb install -r mobile/android/app/build/outputs/apk/release/app-release.apk
+            adb shell am start -n ai.panuphan.app/.MainActivity
+            sleep 60
+            adb shell screencap -p /sdcard/screen.png && adb pull /sdcard/screen.png screen.png
+            adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml ui.xml
+            adb logcat -d > logcat.txt
+            adb shell dumpsys activity activities | grep -i "mResumedActivity" | head -3
+            if ! adb shell dumpsys window | grep -q "ai.panuphan.app"; then
+              echo "::error::the app left the foreground — it crashed"
+              grep -E "FATAL|AndroidRuntime|PANICKED" logcat.txt | head -40
+              exit 1
+            fi
+            if grep -qE "FATAL EXCEPTION|Process: ai.panuphan.app" logcat.txt; then
+              echo "::error::crash found in logcat"
+              grep -A25 "FATAL EXCEPTION" logcat.txt | head -60
+              exit 1
+            fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-evidence
+          path: |
+            screen.png
+            ui.xml
+            logcat.txt
+          retention-days: 14

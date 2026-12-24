@@ -1,0 +1,77 @@
+<!-- Customize the console on this device: wallpaper, font, accent (themes.js) -->
+    <div id="theme-customize-overlay" class="fixed inset-0 bg-black/50 z-[200] hidden flex items-center justify-center p-4">
+        <div class="bg-panel rounded-2xl border border-slate-200 dark:border-white/10 shadow-xl w-full max-w-md overflow-hidden">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-white/5">
+                <h3 class="font-semibold text-slate-800 dark:text-slate-100 text-base" data-i18n="theme_customize_title">ปรับแต่งหน้าตา</h3>
+                <button type="button" onclick="closeThemeCustomize()"
+                        class="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200
+                               hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer transition-colors duration-150">
+                    <i class="fas fa-xmark"></i>
+                </button>
+            </div>
+            <div class="px-5 py-4 space-y-5 max-h-[70vh] overflow-y-auto">
+                <div>
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm font-medium text-slate-800 dark:text-slate-100" data-i18n="theme_wallpaper">ภาพพื้นหลัง</p>
+                        <button type="button" onclick="clearThemeWallpaper()"
+                                class="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer"
+                                data-i18n="theme_wallpaper_clear">ลบภาพ</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 mt-2">
+                        <button type="button" onclick="pickThemeWallpaper('light')"
+                                class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10
+                                       text-sm text-slate-700 dark:text-slate-200 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400
+                                       cursor-pointer transition-colors">
+                            <i class="fas fa-sun text-xs"></i><span data-i18n="theme_wallpaper_light">โหมดสว่าง</span>
+                        </button>
+                        <button type="button" onclick="pickThemeWallpaper('dark')"
+                                class="flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-white/10
+                                       text-sm text-slate-700 dark:text-slate-200 hover:border-primary-400 hover:text-primary-600 dark:hover:text-primary-400
+                                       cursor-pointer transition-colors">
+                            <i class="fas fa-moon text-xs"></i><span data-i18n="theme_wallpaper_dark">โหมดมืด</span>
+                        </button>
+                    </div>
+                    <input id="theme-wallpaper-input" type="file" accept="image/*" class="hidden">
+                    <label class="flex items-center justify-between mt-3 text-xs text-slate-500 dark:text-slate-400">
+                        <span data-i18n="theme_wallpaper_opacity">ความชัดของภาพ</span>
+                        <input id="theme-wallpaper-opacity" type="range" min="0" max="100" step="5"
+                               class="w-40 accent-primary-500" oninput="setThemeWallpaperOpacity(this.value)">
+                    </label>
+                    <label class="flex items-center gap-2 mt-2 text-xs text-slate-500 dark:text-slate-400 cursor-pointer">
+                        <input id="theme-wallpaper-glass" type="checkbox" class="accent-primary-500" onchange="setThemeWallpaperGlass(this.checked)">
+                        <span data-i18n="theme_glass">พื้นหลังโปร่งแสง</span>
+                    </label>
+                </div>
+
+                <div>
+                    <p class="text-sm font-medium text-slate-800 dark:text-slate-100" data-i18n="theme_font">ฟอนต์</p>
+                    <div class="flex items-center gap-2 mt-2">
+                        <select id="theme-font-select" onchange="selectThemeFont(this.value)"
+                                class="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-white/10 bg-transparent
+                                       text-sm text-slate-700 dark:text-slate-200 cursor-pointer"></select>
+                        <button type="button" onclick="pickThemeFont()"
+                                class="flex-shrink-0 px-3 py-2 rounded-xl text-xs font-medium text-primary-600 dark:text-primary-400
+                                       bg-primary-50 dark:bg-primary-900/30 hover:opacity-80 cursor-pointer transition-opacity"
+                                data-i18n="theme_font_upload">อัปโหลดฟอนต์</button>
+                    </div>
+                    <input id="theme-font-input" type="file" accept=".ttf,.otf,.woff2,font/ttf,font/otf,font/woff2" class="hidden">
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between">
+                        <p class="text-sm font-medium text-slate-800 dark:text-slate-100" data-i18n="theme_accent">สีหลัก</p>
+                        <button type="button" onclick="resetThemeAccent()"
+                                class="text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer"
+                                data-i18n="theme_accent_reset">ใช้สีเดิม</button>
+                    </div>
+                    <div class="flex items-center gap-3 mt-2">
+                        <input id="theme-accent-input" type="color" value="#7c5cff" onchange="setThemeAccent(this.value)"
+                               class="w-10 h-10 rounded-lg border border-slate-200 dark:border-white/10 bg-transparent cursor-pointer">
+                        <div id="theme-accent-presets" class="flex items-center gap-2"></div>
+                    </div>
+                </div>
+
+                <p id="theme-customize-status" role="status" class="text-xs text-slate-400 dark:text-slate-500"></p>
+            </div>
+        </div>
+    </div>

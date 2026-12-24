@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: panuphan-ai
+    runtime: docker
+    dockerfilePath: ./Dockerfile.web
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: COW_WEB_HOST
+        value: 0.0.0.0
+      - key: COW_WEB_PORT
+        value: "8080"
+      - key: COW_WEB_PASSWORD
+        sync: false
+      - key: COW_DATA_DIR
+        value: /data
+    disk:
+      name: panuphan-data
+      mountPath: /data
+      sizeGB: 5

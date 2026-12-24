@@ -1,0 +1,124 @@
+---
+title: task - Background Tasks & Approvals
+description: "Hand work to an agent in the background without blocking the conversation. Set approval points, and get results and approvals in Slack, Telegram or another chat."
+---
+
+Background tasks run in their own sessions and don't block the current conversation. A task can have **approval points**: you name the steps that need your sign-off, and when the agent reaches one it pauses and asks for approval, then carries on once you confirm.
+
+<Frame>
+  <img src="https://cdn.jsdelivr.net/gh/zhayujie/cowagent-assets@main/screenshots/en/task-board.png" alt="Task board" width="800" />
+</Frame>
+
+## Creating tasks
+
+- **From the board**: click **New task** under Tasks → Board and describe the work. You can pick the agent, model, notify target and approval points.
+- **From a conversation**: when you explicitly ask for it, e.g. "do this in the background" or "let me know when it's done", the agent creates the task with the `task` tool and replies right away. Approval requirements, notify targets and models in your request (e.g. "show me the PR list before merging", "post the result to #product on Slack") go into the task's settings. Ordinary requests are still handled in the conversation.
+- **From a schedule**: scheduled tasks of the "Agent task" type run as background tasks when they fire. They don't take a concurrency slot, and results still go to the schedule's receiver. A firing is skipped while the previous run is still going.
+
+<img src="https://cdn.jsdelivr.net/gh/zhayujie/cowagent-assets@main/screenshots/en/task-create.png" alt="New background task" width="380" />
+
+## Approval points
+
+An approval point describes in one sentence a step that needs your sign-off, e.g. "show me the PR list before merging" or "show me the draft before sending the email". A task without approval points runs to the end.
+
+When the agent reaches that step, it calls `request_approval` to explain where things stand, what it plans and the options, then pauses. Approval points can be added or removed at any time when creating a task or on its detail page, and apply at once.
+
+<Note>
+Approval points control where a task pauses. What a task is allowed to do is set by the agent's permission mode. A task created from a conversation keeps that conversation's permission mode.
+</Note>
+
+## Handling approvals
+
+Pending approvals collect in the inbox at the top right of the console, and approval cards also appear on the task's detail page. You can do the following, each with an optional note:
+
+- **Approve**: the agent continues as planned.
+- **Pick an option**: when the agent offers several options, they appear as buttons; it continues with the one you pick.
+- **Reject**: the agent adjusts its approach based on your note.
+
+<Frame>
+  <img src="https://cdn.jsdelivr.net/gh/zhayujie/cowagent-assets@main/screenshots/en/task-inbox.png" alt="Inbox and approvals" width="800" />
+</Frame>
+
+When a task finishes or fails, its result also lands under **Task results** in the inbox and stays there for 7 days.
+
+Approvals sent to an IM chat:
+
+- **Feishu**: an approval card arrives where you can add a note and tap a button. Add `card.action.trigger` under **Events & Callbacks → Callbacks** in the Feishu app, see [Feishu channel setup](/channels/feishu). Without it, reply in text as the bottom of the card explains.
+- **Other channels**: a text notice arrives. Reply `approve 3` or `reject 3 <reason>`, or `approve 3 option 2` when there are options. The number can be left out when only one item is pending, and you can also quote the approval message and reply.
+
+## Task details
+
+Click a card on the board to open the task's detail page (`/task/<id>`):
+
+- **Activity**: the agent's replies, your added instructions, approvals and failure reasons in order. Expand a reply to see how it was carried out.
+- **Details**: status, agent, source, duration, notify target and approval points. Changes apply at once.
+- **Adding instructions**: a running task takes them after its current step; a queued task or one awaiting approval takes them when it starts or once the approval is handled; a finished task carries on with its full context.
+
+<Frame>
+  <img src="https://cdn.jsdelivr.net/gh/zhayujie/cowagent-assets@main/screenshots/en/task-detail.png" alt="Task details" width="800" />
+</Frame>
+
+The board has five columns by status: Queued, Running, Needs you, Done, and Failed / stopped. A failed task can be run again, or carried on after you add instructions.
+
+## Notify
+
+Each task can choose where its results and approvals go: "Console only", or a direct or group chat of one of the running chat bots. If the chat you want is missing, message the bot there once and refresh.
+
+A task created from an IM chat reports back to that chat by default, and its result is added to the chat's context so you can ask follow-up questions. On WeChat and Feishu, quote a task's result message in your reply and the agent passes your changes on to that task. When the notify target changes, approvals still pending move to the new chat and are sent again.
+
+## Splitting a task
+
+When a task covers a batch of independent items (each PR, each email), say so in the task, e.g. "split each PR into a task of its own". The agent creates one task per item, and each runs, asks for approval and reports on its own.
+
+- Each item carries a unique key (e.g. `github:owner/repo#123`). A key that already has a task is not created again, so a scheduled scan only creates tasks for new items.
+- Split-off tasks keep the parent's agent, model and notify target.
+- A task can split off at most 20 tasks, and those cannot split again.
+
+## Managing tasks from a conversation
+
+The agent can look up the background tasks started from the current conversation (unfinished ones, plus those finished in the last 6 hours), so just ask in plain language:
+
+| You say | The agent |
+| --- | --- |
+| "How far along is the report?" | Checks progress, the result or why it failed |
+| "Add a chart to #3" | Passes it on to task #3 |
+| "Stop the report task" | Stops the task |
+| "Delete #3" | Deletes the task and its execution log |
+
+A console chat can manage every task on the board.
+
+## Configuration
+
+Click the settings button at the right of the tabs under Tasks → Board, or set it in `config.json`:
+
+```json
+{
+  "task": {
+    "chat_create": true,
+    "max_concurrency": 5,
+    "notify_webhook": ""
+  }
+}
+```
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `chat_create` | `true` | Whether conversations can create tasks. When off, existing tasks can still be checked and managed |
+| `max_concurrency` | `5` | Tasks running at once (1–99). The rest wait in the queue; scheduled tasks don't count |
+| `notify_webhook` | empty | Config file only. A JSON notice is POSTed here when something awaits approval, or a task finishes or fails |
+
+Webhook events are `approval_pending`, `task_done` and `task_failed`:
+
+```json
+{
+  "event": "approval_pending",
+  "task_id": 12,
+  "approval_id": 3,
+  "title": "Weekly issue report",
+  "text": "[Approval #3] Task #12 \"Weekly issue report\" wants to: Push code\nAction: bash  git push origin main\nReply \"approve 3\" or \"reject 3 <reason>\""
+}
+```
+
+<Tip>
+After a restart, unfinished tasks resume first and check which steps were already done, so external actions are not repeated.
+</Tip>

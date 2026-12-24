@@ -1,0 +1,324 @@
+"""Office document text extraction shared by the read and web_fetch tools.
+
+The parsers are optional dependencies, so they are imported lazily (docx) or
+supplied by the caller (openpyxl's ``load_workbook``). Word and PowerPoint
+files can also be read with the standard library alone, for installs without
+python-docx / python-pptx (which need lxml), such as the mobile apps.
+"""
+
+import posixpath
+import zipfile
+from contextlib import contextmanager
+from copy import deepcopy
+from xml.etree import ElementTree
+
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+_P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+_R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+_MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+
+
+def _open_package(file_path):
+    try:
+        return zipfile.ZipFile(file_path)
+    except zipfile.BadZipFile:
+        raise ValueError("Not a .docx/.pptx file. The older .doc/.ppt formats cannot be read; "
+                         "save it as .docx/.pptx first.") from None
+
+
+def docx_text_plain(file_path):
+    """Paragraphs and table rows of a .docx in body order, without tracked deletions and moved-away text."""
+    return "\n".join(_plain_docx_body(file_path))
+
+
+def _plain_docx_body(file_path):
+    with _open_package(file_path) as archive:
+        body = ElementTree.fromstring(archive.read("word/document.xml")).find(f"{_W}body")
+    return list(_plain_docx_blocks(body)) if body is not None else []
+
+
+def _plain_docx_blocks(container):
+    for element in container:
+        if element.tag == f"{_W}p":
+            yield _plain_docx_paragraph(element)
+            for box in _docx_text_boxes(element):
+                yield from _plain_docx_blocks(box)
+        elif element.tag == f"{_W}sdt":
+            content = element.find(f"{_W}sdtContent")
+            if content is not None:
+                yield from _plain_docx_blocks(content)
+        elif element.tag == f"{_W}tbl":
+            for row in _plain_docx_children(element, f"{_W}tr"):
+                yield "\t".join("\n".join(_plain_docx_blocks(cell))
+                                for cell in _plain_docx_children(row, f"{_W}tc"))
+
+
+def _plain_docx_children(container, tag):
+    """The rows of a table or cells of a row, including those wrapped in a content control."""
+    for child in container:
+        if child.tag == tag:
+            yield child
+        elif child.tag == f"{_W}sdt":
+            content = child.find(f"{_W}sdtContent")
+            if content is not None:
+                yield from _plain_docx_children(content, tag)
+
+
+def _docx_text_boxes(node):
+    """The w:txbxContent of each text box anchored in *node*, for both the ElementTree and lxml readers."""
+    for child in node:
+        if child.tag == f"{_W}txbxContent":
+            yield child
+        # Word saves a second copy of the box for older versions in mc:Fallback.
+        elif child.tag not in (f"{_MC}Fallback", f"{_W}del", f"{_W}moveFrom"):
+            yield from _docx_text_boxes(child)
+
+
+def _plain_docx_paragraph(paragraph):
+    parts = []
+    # A tracked move keeps the old copy as ordinary w:t text, unlike a deletion's w:delText.
+    # Text boxes are read on their own, after the paragraph that anchors them.
+    skipped = {run for tag in (f"{_W}moveFrom", f"{_W}txbxContent")
+               for source in paragraph.iter(tag) for run in source.iter(f"{_W}r")}
+    # Only what runs hold: a paragraph's own properties list tab stops as w:tab too.
+    for run in paragraph.iter(f"{_W}r"):
+        if run in skipped:
+            continue
+        for node in run:
+            if node.tag == f"{_W}t":
+                parts.append(node.text or "")
+            elif node.tag == f"{_W}noBreakHyphen":
+                parts.append("-")
+            elif node.tag == f"{_W}tab":
+                parts.append("\t")
+            elif node.tag in (f"{_W}br", f"{_W}cr"):
+                parts.append("\n")
+    return "".join(parts)
+
+
+def pptx_slides_plain(file_path):
+    """Lines of text per slide of a .pptx, in the presentation's slide order."""
+    with _open_package(file_path) as archive:
+        presentation = ElementTree.fromstring(archive.read("ppt/presentation.xml"))
+        rels = ElementTree.fromstring(archive.read("ppt/_rels/presentation.xml.rels"))
+        targets = {rel.get("Id"): rel.get("Target", "") for rel in rels.iter(f"{_REL}Relationship")}
+        names = set(archive.namelist())
+        slides = []
+        for slide_id in presentation.iter(f"{_P}sldId"):
+            target = targets.get(slide_id.get(f"{_R}id"), "")
+            path = posixpath.normpath(posixpath.join("ppt", target)) if not target.startswith("/") else target[1:]
+            if path in names:
+                slides.append(list(_plain_pptx_shapes(ElementTree.fromstring(archive.read(path)))))
+    return slides
+
+
+def _plain_pptx_shapes(node):
+    for child in node:
+        if child.tag == f"{_A}tbl":
+            for row in child.findall(f"{_A}tr"):
+                # A merged cell's origin holds the text; the cells it covers add none.
+                yield "\t".join(
+                    "\n".join(_plain_pptx_text(p) for p in cell.iter(f"{_A}p")).strip()
+                    for cell in row.findall(f"{_A}tc")
+                    if cell.get("hMerge") not in ("1", "true") and cell.get("vMerge") not in ("1", "true")
+                )
+        elif child.tag == f"{_A}p":
+            text = _plain_pptx_text(child).strip()
+            if text:
+                yield text
+        else:
+            yield from _plain_pptx_shapes(child)
+
+
+def _plain_pptx_text(paragraph):
+    return "".join(
+        (node.text or "") if node.tag == f"{_A}t" else "\n"
+        for node in paragraph.iter()
+        if node.tag in (f"{_A}t", f"{_A}br")
+    )
+
+
+def iter_docx_body_text(document):
+    """Yield paragraphs and table rows in body order, including content controls.
+
+    Builds python-docx's block objects directly, which also works on versions
+    that predate ``Document.iter_inner_content()``.
+    """
+    yield from _iter_docx_blocks(document.element.body, document)
+
+
+def _iter_docx_blocks(container, parent):
+    """Traverse paragraphs and tables in either a document body or a cell."""
+    from docx.oxml.ns import qn
+    from docx.table import Table
+
+    for element in container.iterchildren():
+        if element.tag == qn("w:p"):
+            yield _docx_paragraph_text(element, parent)
+            for box in _docx_text_boxes(element):
+                yield from _iter_docx_blocks(box, parent)
+        elif element.tag == qn("w:sdt"):
+            content = element.find(qn("w:sdtContent"))
+            if content is not None:
+                yield from _iter_docx_blocks(content, parent)
+        elif element.tag == qn("w:tbl"):
+            seen_cells = set()
+            for row in Table(_unwrap_table_controls(element), parent).rows:
+                values = []
+                for cell in row.cells:
+                    # python-docx repeats the same XML cell for every covered
+                    # grid slot, including vertical continuations. Keep those
+                    # slots empty without dropping equal text in other cells.
+                    if cell._tc in seen_cells:
+                        values.append("")
+                    else:
+                        seen_cells.add(cell._tc)
+                        values.append("\n".join(_iter_docx_blocks(cell._tc, cell)))
+                yield "\t".join(values)
+
+
+def _unwrap_table_controls(table):
+    """Put rows and cells wrapped in a content control, which python-docx skips, directly in a copy of the table."""
+    from docx.oxml.ns import qn
+
+    wrapped = "./w:sdt | ./w:tr/w:sdt"
+    if table.xpath(wrapped):
+        table = deepcopy(table)
+    # Controls can be nested, so look again after each round.
+    while table.xpath(wrapped):
+        for control in table.xpath(wrapped):
+            content = control.find(qn("w:sdtContent"))
+            for child in list(content) if content is not None else ():
+                control.addprevious(child)
+            control.getparent().remove(control)
+    return table
+
+
+def _docx_paragraph_text(element, parent):
+    """Include text that Word wraps inside a paragraph, such as controls and fields, without changing the source."""
+    from docx.oxml.ns import qn
+    from docx.text.paragraph import Paragraph
+
+    tags = (qn("w:sdt"), qn("w:fldSimple"), qn("w:ins"), qn("w:moveTo"),
+            # Smart tags of older Word versions, and the text direction of bidirectional text.
+            qn("w:smartTag"), qn("w:customXml"), qn("w:dir"), qn("w:bdo"))
+    if any(element.find(".//" + tag) is not None for tag in tags):
+        element = deepcopy(element)
+        for control in list(element.iter(*tags)):
+            content = (control.find(qn("w:sdtContent"))
+                       if control.tag == tags[0] else control)
+            if content is not None:
+                for child in list(content):
+                    control.addprevious(child)
+            control.getparent().remove(control)
+    return Paragraph(element, parent).text
+
+
+def iter_pptx_shape_text(shapes):
+    """Yield slide text, including table cells and nested groups, in shape order."""
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+
+    for shape in shapes:
+        if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
+            yield from iter_pptx_shape_text(shape.shapes)
+        elif shape.has_table:
+            for row in shape.table.rows:
+                # A merged cell's origin owns the text; covered cells add none.
+                yield "\t".join(cell.text for cell in row.cells if not cell.is_spanned)
+        elif shape.has_text_frame:
+            for paragraph in shape.text_frame.paragraphs:
+                text = paragraph.text.strip()
+                if text:
+                    yield text
+
+
+def docx_blocks(file_path):
+    """Paragraphs and table rows of a .docx in body order, with python-docx when it is installed."""
+    try:
+        from docx import Document
+    except ImportError:
+        return _plain_docx_body(file_path)
+    return list(iter_docx_body_text(Document(file_path)))
+
+
+def pptx_slides(file_path):
+    """Lines of text per slide of a .pptx, with python-pptx when it is installed."""
+    try:
+        from pptx import Presentation
+    except ImportError:
+        return pptx_slides_plain(file_path)
+    return [list(iter_pptx_shape_text(slide.shapes)) for slide in Presentation(file_path).slides]
+
+def _sheet_rows(cached_sheet, formula_sheet):
+    for cached_row, formula_row in zip(cached_sheet.iter_rows(), formula_sheet.iter_rows()):
+        values = []
+        for cached, source in zip(cached_row, formula_row):
+            value = cached.value
+            if value is None and source.data_type == "f":
+                # openpyxl's array formulas store their source in .text.
+                formula = getattr(source.value, "text", source.value)
+                value = f"[Formula: {formula} (not calculated)]"
+            values.append(str(value) if value is not None else "")
+        yield values
+
+
+@contextmanager
+def spreadsheet_sheets(file_path, load_workbook):
+    """Yield (sheet name, rows) pairs and close both read-only views on exit.
+
+    Cached values win, including 0/False. A formula with no cached result is
+    shown as its source, marked unevaluated; nothing is recalculated.
+    """
+    cached = load_workbook(file_path, read_only=True, data_only=True)
+    try:
+        formulas = load_workbook(file_path, read_only=True, data_only=False)
+        try:
+            # Some spreadsheet producers leave stale used-range metadata. In
+            # read-only mode those bounds silently clip real XML cells, so let
+            # both views stream their actual rows/columns before pairing them.
+            for sheet in cached.worksheets:
+                sheet.reset_dimensions()
+                formulas[sheet.title].reset_dimensions()
+            yield ((sheet.title, _sheet_rows(sheet, formulas[sheet.title])) for sheet in cached.worksheets)
+        finally:
+            formulas.close()
+    finally:
+        cached.close()
+
+
+# Word, Excel and PowerPoint 97-2003 files are OLE2 compound files, not zip
+# packages: python-docx / python-pptx report them as "Package not found" and
+# openpyxl refuses them. They are not read; the tools say what the file is.
+LEGACY_OFFICE_SUFFIXES = {".doc", ".xls", ".ppt"}
+_OLE2_SIGNATURE = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_LEGACY_OFFICE_FORMATS = {
+    ".doc": ("Word", ".docx"),
+    ".xls": ("Excel", ".xlsx"),
+    ".ppt": ("PowerPoint", ".pptx"),
+}
+
+
+def is_legacy_office(file_path, suffix):
+    """Whether *file_path* is a 97-2003 Word, Excel or PowerPoint file.
+
+    The content decides, not the name alone: a .docx saved as .doc is still
+    read by the zip-package readers above.
+    """
+    if suffix not in LEGACY_OFFICE_SUFFIXES:
+        return False
+    try:
+        with open(file_path, "rb") as f:
+            return f.read(len(_OLE2_SIGNATURE)) == _OLE2_SIGNATURE
+    except OSError:
+        return False
+
+
+def legacy_office_message(suffix):
+    """What to tell the user about a 97-2003 file with this suffix."""
+    app, modern = _LEGACY_OFFICE_FORMATS[suffix]
+    return (
+        f"This is a {app} 97-2003 file ({suffix}), which cannot be read directly. "
+        f"Save it as {modern} (for example with File > Save As in {app}) and read that file instead."
+    )

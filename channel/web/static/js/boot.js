@@ -11,7 +11,7 @@ requestAuthGatedStart(() => {
         if (data.status === 'success') {
             appConfig = data;
             instanceNoteDevice(data.device);
-            const title = data.title || 'CowAgent';
+            const title = data.title || 'PANUPHAN AI';
             document.getElementById('welcome-title').textContent = title;
             initConfigView(data);
         }

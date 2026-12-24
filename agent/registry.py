@@ -241,7 +241,7 @@ class AgentRegistry:
             builtin_desc = str(builtin_desc).strip() if builtin_desc is not None else ""
             profile = AgentProfile(
                 id=builtin_id,
-                name=builtin_name or "CowAgent",
+                name=builtin_name or "PANUPHAN AI",
                 description=builtin_desc,
                 workspace=instance_root,
             )

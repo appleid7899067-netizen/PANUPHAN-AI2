@@ -147,7 +147,7 @@ function _csAction(cs, action) {
         action: 'cowagent_login_start',
         use_for_chat: !!cs.opts.useForChat,
         api_base: cs.site || undefined,
-        name: 'CowAgent · Web',
+        name: 'PANUPHAN AI · Web',
         platform: 'web',
         app_version: (typeof APP_VERSION === 'string' ? APP_VERSION.replace(/^v/, '') : ''),
     }).then(_csOnState, () => _csFailed(cs, 'cowagent_login_network'));

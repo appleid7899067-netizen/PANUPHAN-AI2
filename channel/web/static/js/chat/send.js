@@ -1183,7 +1183,7 @@ function startPolling() {
                     // only notify for an ordinary missed reply.
                     if (!isSchedulerRequest(rid)) {
                     showTaskNotification(
-                        sessionTitleOf(sessionId) || 'CowAgent',
+                        sessionTitleOf(sessionId) || 'PANUPHAN AI',
                         firstLineSnippet(data.content),
                             sessionId,
                             activeAgentId

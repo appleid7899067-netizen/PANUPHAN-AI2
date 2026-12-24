@@ -9,7 +9,11 @@
    ===================================================================== */
 
 const PERSONA_STYLE_KEYS = ['persona_style_pro', 'persona_style_fun', 'persona_style_warm', 'persona_style_brief'];
-const DEFAULT_AGENT_NAME = 'CowAgent';
+const DEFAULT_AGENT_NAME = 'PANUPHAN AI';
+// First run asks for the operator's own API key: the upstream model service is
+// a third-party account, which defeats a self-hosted deployment. It stays
+// available in Config for anyone who wants it.
+const HIDE_UPSTREAM_SERVICE = true;
 const CODEX_PROVIDER_ID = 'codex';
 const CUSTOM_MODEL_VALUE = '__custom__';
 // Skipping hides the guide until the tab is closed, as on the desktop app.
@@ -247,13 +251,15 @@ function _providerMeta(id) {
 }
 
 function _hasCowAgent() {
+    if (HIDE_UPSTREAM_SERVICE) return false;
     const chat = _ob.state.capabilities.chat || {};
     return (chat.providers || []).includes(COWAGENT_PROVIDER_ID);
 }
 
 // The CowAgent model service leads; every other provider follows in the backend's order.
 function _providerOptions() {
-    const ids = ((_ob.state.capabilities.chat || {}).providers || []).slice();
+    let ids = ((_ob.state.capabilities.chat || {}).providers || []).slice();
+    if (HIDE_UPSTREAM_SERVICE) ids = ids.filter(id => id !== COWAGENT_PROVIDER_ID);
     ids.sort((a, b) => (b === COWAGENT_PROVIDER_ID) - (a === COWAGENT_PROVIDER_ID));
     return ids.map(id => {
         const meta = _providerMeta(id);
@@ -273,7 +279,8 @@ function _bindModelStep() {
     document.getElementById('ob-codex-login').addEventListener('click', _codexSignIn);
     document.getElementById('ob-manual').addEventListener('click', () => {
         _ob.manualKey = true;
-        _pickProvider(COWAGENT_PROVIDER_ID);
+        const first = _providerOptions()[0];
+        _pickProvider(first ? first.value : COWAGENT_PROVIDER_ID);
         document.getElementById('ob-key').focus();
     });
     document.getElementById('ob-signin-back-btn').addEventListener('click', () => {

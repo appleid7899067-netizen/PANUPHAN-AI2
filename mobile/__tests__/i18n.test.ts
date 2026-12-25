@@ -15,9 +15,10 @@ describe('message modules', () => {
     }
   });
 
-  it('carry the same keys in both languages', () => {
+  it('carry the same keys in every language', () => {
     for (const mod of Object.values(MESSAGE_MODULES)) {
       expect(Object.keys(mod.en).sort()).toEqual(Object.keys(mod.zh).sort());
+      expect(Object.keys(mod.th).sort()).toEqual(Object.keys(mod.zh).sort());
     }
   });
 
@@ -25,11 +26,13 @@ describe('message modules', () => {
     for (const mod of Object.values(MESSAGE_MODULES)) {
       const zh = mod.zh as Record<string, string>;
       const en = mod.en as Record<string, string>;
+      const th = mod.th as Record<string, string>;
       for (const key of Object.keys(zh)) {
         // English dates name the month instead of numbering it.
         const zhVars = placeholders(zh[key]).filter(v => v !== '{month}');
         const enVars = placeholders(en[key]).filter(v => v !== '{monthName}');
         expect([key, enVars]).toEqual([key, zhVars]);
+        expect([key, placeholders(th[key])]).toEqual([key, placeholders(en[key])]);
       }
     }
   });
@@ -64,6 +67,9 @@ describe('translation', () => {
     useLangStore.getState().setLang('en');
     expect(getLang()).toBe('en');
     expect(tr('common_cancel')).toBe('Cancel');
+    useLangStore.getState().setLang('th');
+    expect(getLang()).toBe('th');
+    expect(tr('common_cancel')).toBe('ยกเลิก');
   });
 
   it('fills every placeholder', () => {

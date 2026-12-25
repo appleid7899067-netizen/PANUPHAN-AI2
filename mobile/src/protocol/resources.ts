@@ -335,7 +335,7 @@ export interface KnowledgeImportResult {
 
 export interface ChannelField {
   key: string;
-  label: {zh?: string; en?: string} | string;
+  label: {zh?: string; en?: string; th?: string} | string;
   type: 'text' | 'secret' | 'number' | 'bool';
   /** Secrets come back masked, e.g. `sk-1****abcd`. */
   value?: string | number | boolean | null;
@@ -348,7 +348,7 @@ export type ChannelLoginStatus = 'idle' | 'waiting_scan' | 'scanned' | 'logged_i
 export interface ChannelInfo {
   /** The channel type, e.g. `feishu`. */
   name: string;
-  label?: {zh?: string; en?: string} | string;
+  label?: {zh?: string; en?: string; th?: string} | string;
   active: boolean;
   fields?: ChannelField[];
   login_status?: ChannelLoginStatus;
@@ -426,7 +426,7 @@ export type SettingSource = 'session' | 'agent' | 'global';
 
 export interface ModelProvider {
   id: string;
-  label: string | {zh?: string; en?: string};
+  label: string | {zh?: string; en?: string; th?: string};
   models: string[];
   /** Display aliases keyed by model name. */
   labels?: Record<string, string>;
@@ -514,7 +514,7 @@ export interface GlobalConfig {
   providers: Record<
     string,
     {
-      label: string | {zh?: string; en?: string};
+      label: string | {zh?: string; en?: string; th?: string};
       models: string[];
       reasoning?: ReasoningMeta;
       reasoning_by_model?: Record<string, ReasoningMeta>;
@@ -547,7 +547,7 @@ export interface CatalogModel {
 
 export interface ProviderEntry {
   id: string;
-  label: string | {zh?: string; en?: string};
+  label: string | {zh?: string; en?: string; th?: string};
   configured: boolean;
   is_custom?: boolean;
   api_key_field?: string | null;
@@ -557,7 +557,7 @@ export interface ProviderEntry {
   api_base_default?: string;
   api_base_placeholder?: string;
   /** Known bases to pick from, each with where its keys are issued. */
-  api_base_presets?: {label: string | {zh?: string; en?: string}; value: string; keys_url?: string}[];
+  api_base_presets?: {label: string | {zh?: string; en?: string; th?: string}; value: string; keys_url?: string}[];
   /** `custom:<custom_id>` vendors carry their own display name. */
   custom_id?: string;
   custom_name?: string;
@@ -612,7 +612,7 @@ export interface CapabilityPick {
 
 export interface SearchProviderMeta {
   id: string;
-  label: string | {zh?: string; en?: string};
+  label: string | {zh?: string; en?: string; th?: string};
   configured: boolean;
   needs_dedicated_key: boolean;
   api_key_masked?: string;
@@ -712,7 +712,7 @@ export interface GuestSharesOverview {
   shares: GuestShare[];
   skills: {name: string; description?: string; needs_shell?: boolean}[];
   references: {path: string; agent: string; category: string}[];
-  models: {id: string; label: string | {zh?: string; en?: string}; models: string[]}[];
+  models: {id: string; label: string | {zh?: string; en?: string; th?: string}; models: string[]}[];
 }
 
 export interface ExternalApiState {

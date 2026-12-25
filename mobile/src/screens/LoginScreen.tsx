@@ -45,6 +45,7 @@ type RemoteWay = 'scan' | 'manual';
 const LANGS: {key: Lang; label: string}[] = [
   {key: 'zh', label: '中文'},
   {key: 'en', label: 'EN'},
+  {key: 'th', label: 'ไทย'},
 ];
 
 /**

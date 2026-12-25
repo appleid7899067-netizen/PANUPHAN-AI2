@@ -66,3 +66,20 @@ export const en: Record<MessageKey, string> = {
   ...board.en,
   ...assets.en,
 };
+
+export const th: Record<MessageKey, string> = {
+  ...common.th,
+  ...access.th,
+  ...connect.th,
+  ...chat.th,
+  ...devices.th,
+  ...engine.th,
+  ...files.th,
+  ...knowledge.th,
+  ...phone.th,
+  ...settings.th,
+  ...skills.th,
+  ...tasks.th,
+  ...board.th,
+  ...assets.th,
+};

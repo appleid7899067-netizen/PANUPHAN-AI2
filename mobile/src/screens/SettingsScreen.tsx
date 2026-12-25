@@ -46,6 +46,7 @@ const MODES: {key: ThemeMode; label: MessageKey}[] = [
 const LANGS: {key: Lang; label: string}[] = [
   {key: 'zh', label: '简体中文'},
   {key: 'en', label: 'English'},
+  {key: 'th', label: 'ไทย'},
 ];
 
 const PERMISSION_ORDER = Object.keys(PERMISSION_META) as PermissionMode[];

@@ -11,7 +11,7 @@ import {GroupLabel} from './ui';
 
 const SEARCH_THRESHOLD = 10;
 
-export const labelText = (label: string | {zh?: string; en?: string} | undefined, fallback: string) =>
+export const labelText = (label: string | {zh?: string; en?: string; th?: string} | undefined, fallback: string) =>
   localizedLabel(label, fallback);
 
 export function modelsOf(p: ProviderEntry): CatalogModel[] {

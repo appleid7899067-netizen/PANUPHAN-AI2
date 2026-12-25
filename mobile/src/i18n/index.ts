@@ -1,12 +1,12 @@
 import {I18nManager, Platform} from 'react-native';
 import {create} from 'zustand';
 import {readJSON, writeJSON} from '../storage/kv';
-import {en, zh, type MessageKey} from './messages';
+import {en, th, zh, type MessageKey} from './messages';
 
 export type {MessageKey};
-export type Lang = 'zh' | 'en';
+export type Lang = 'zh' | 'en' | 'th';
 
-const DICTS: Record<Lang, Record<MessageKey, string>> = {zh, en};
+const DICTS: Record<Lang, Record<MessageKey, string>> = {zh, en, th};
 const LANG_KEY = 'lang';
 
 /** iOS only, and missing from react-native-web, where importing it by name stops the bundle loading. */
@@ -41,7 +41,11 @@ function systemLocale(): string {
 
 /** First-run default, as on the desktop client: zh-* systems start in Chinese, everyone else in English. */
 export function systemLang(): Lang {
-  return systemLocale().toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  const locale = systemLocale().toLowerCase();
+  if (locale.startsWith('zh')) {
+    return 'zh';
+  }
+  return locale.startsWith('th') ? 'th' : 'en';
 }
 
 let current: Lang = systemLang();
@@ -55,7 +59,7 @@ function syncSystemLang(lang: Lang) {
     return;
   }
   try {
-    appleSettings().set({AppleLanguages: [lang === 'zh' ? 'zh-Hans' : 'en']});
+    appleSettings().set({AppleLanguages: [lang === 'zh' ? 'zh-Hans' : lang === 'th' ? 'th' : 'en']});
   } catch {
     // Without the native settings module the system text simply keeps its language.
   }
@@ -74,7 +78,7 @@ export const useLangStore = create<LangState>(set => ({
   lang: current,
   hydrate: async () => {
     const saved = await readJSON<Lang | null>(LANG_KEY, null);
-    if (saved === 'zh' || saved === 'en') {
+    if (saved === 'zh' || saved === 'en' || saved === 'th') {
       current = saved;
       syncSystemLang(saved);
     }
@@ -111,7 +115,7 @@ export function trf(key: MessageKey, vars: Record<string, string | number>): str
 }
 
 /** Resolve a server label that is either a plain string or `{zh, en}`. */
-export function localizedLabel(label: string | {zh?: string; en?: string} | null | undefined, fallback = ''): string {
+export function localizedLabel(label: string | {zh?: string; en?: string; th?: string} | null | undefined, fallback = ''): string {
   if (!label) {
     return fallback;
   }

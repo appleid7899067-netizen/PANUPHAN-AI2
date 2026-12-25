@@ -723,7 +723,7 @@ function guestToast(text) {
 }
 
 function uploadFile(file) {
-    const maxMb = (guestInfo && guestInfo.max_upload_mb) || 20;
+    const maxMb = (guestInfo && guestInfo.max_upload_mb) || 100;
     if (file.size > maxMb * 1024 * 1024) {
         guestToast(`${gt('too_large')}: ${file.name}`);
         return;

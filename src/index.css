@@ -200,6 +200,24 @@ html[data-nova-wallpaper] body[data-agent-server-ui] {
   background-attachment: fixed;
 }
 
+/* The default "PANUPHAN AI" wallpaper is the intro poster behind a scrim, so
+   the home copy stays legible over the artwork. */
+html[data-nova-wallpaper="nova"] body[data-agent-server-ui] {
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(6, 8, 12, 0.5) 0%,
+      rgba(6, 8, 12, 0.58) 45%,
+      rgba(6, 8, 12, 0.74) 100%
+    ),
+    url("./assets/branding/panuphan-intro.webp");
+  background-color: #08090d !important;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
 /* The embedded root paints an opaque --oh-color-base backdrop that would hide
    the wallpaper; only the direct child of <body> is the app shell root. */
 html[data-nova-wallpaper] body[data-agent-server-ui] > [data-agent-server-ui] {
@@ -221,6 +239,17 @@ html[data-nova-wallpaper] [data-agent-server-ui] aside[data-app-sidebar] {
 html[data-nova-wallpaper] [data-agent-server-ui] [data-nova-panel] {
   background-color: color-mix(in srgb, var(--oh-color-base) 76%, transparent);
   backdrop-filter: blur(18px);
+}
+
+/* The PANUPHAN AI intro poster: painted by the boot splash and by the first-run
+   gates so the app opens on its own artwork. Selectors that contain the
+   [data-agent-server-ui] scope are left untouched by the prefixer. */
+[data-agent-server-ui] .panuphan-intro-backdrop {
+  background-color: var(--oh-color-base);
+  background-image: url("./assets/branding/panuphan-intro.webp");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
 }
 
 /* ── novaagent streaming styles ───────────────────────────────────────── */

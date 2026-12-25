@@ -6,5 +6,5 @@
  * check rejects keys that do not vary per language.
  */
 export const MAIN_BOT = {
-  name: "PANU AI",
+  name: "ภาณุ",
 } as const;

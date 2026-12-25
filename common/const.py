@@ -18,6 +18,7 @@ MiniMax = "minimax"
 DEEPSEEK = "deepseek"
 MIMO = "mimo"  # Xiaomi MiMo
 COWAGENT = "cowagent"  # CowAgent model API, OpenAI-compatible
+SANDBASE = "sandbase"  # Sandbase gateway, OpenAI-compatible chat completions
 CUSTOM = "custom"  # custom OpenAI-compatible API, bot_type won't auto-switch on model change
 MODELSCOPE = "modelscope"
 
@@ -25,6 +26,9 @@ MODELSCOPE = "modelscope"
 # only works against the site that issued it.
 COWAGENT_API_BASE_CN = "https://api.cowagent.cn/v1"
 COWAGENT_API_BASE_GLOBAL = "https://api.cowagent.ai/v1"
+
+# Sandbase gateway: one OpenAI-compatible endpoint fronting the external vendors.
+SANDBASE_API_BASE = "https://api.sandbase.ai/v1"
 
 # Model list
 # Claude (Anthropic)

@@ -782,7 +782,7 @@ class GuestService:
         """Keep a file the visitor sent under /work/uploads and return its
         virtual path, which ``begin`` then takes as an attachment."""
         limits = (state.effective or {}).get("limits") or {}
-        if len(content) > int(limits.get("max_upload_mb") or 20) * 1024 * 1024:
+        if len(content) > int(limits.get("max_upload_mb") or 100) * 1024 * 1024:
             raise GuestError(413, "File is too large.", "too_large")
         guard = self.guard_for(state, session_id)
         if guard.work_usage_bytes() + len(content) > int(limits.get("max_work_mb") or 200) * 1024 * 1024:

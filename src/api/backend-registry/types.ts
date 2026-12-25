@@ -1,6 +1,13 @@
 export type BackendKind = "local" | "cloud";
 export type BackendAuthMode = "api-key" | "cookie";
 
+/**
+ * Which header carries `apiKey` to a `kind: "local"` host. An agent-server
+ * reads `X-Session-API-Key` (the default); a paired Cow console reads the
+ * device token it issued from `Authorization: Bearer`.
+ */
+export type BackendAuthScheme = "session-key" | "bearer";
+
 export interface Backend {
   id: string;
   name: string;
@@ -8,6 +15,7 @@ export interface Backend {
   apiKey: string;
   kind: BackendKind;
   authMode?: BackendAuthMode;
+  authScheme?: BackendAuthScheme;
   /** Changes whenever connection credentials change, invalidating keyed data. */
   connectionRevision?: number;
   /**

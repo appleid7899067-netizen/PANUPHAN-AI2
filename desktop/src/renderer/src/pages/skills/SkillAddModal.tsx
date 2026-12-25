@@ -38,7 +38,7 @@ type UploadFile = { file: File; path: string }
 
 type IconComponent = LucideIcon | React.FC<{ size?: number; className?: string }>
 
-const UPLOAD_MAX_BYTES = 50 * 1024 * 1024
+const UPLOAD_MAX_BYTES = 100 * 1024 * 1024
 
 /** lucide dropped its brand icons, so the GitHub mark is drawn here. */
 const GithubMark: React.FC<{ size?: number; className?: string }> = ({ size = 14, className }) => (

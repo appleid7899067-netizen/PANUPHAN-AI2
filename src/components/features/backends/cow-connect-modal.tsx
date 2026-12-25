@@ -3,8 +3,13 @@ import { useTranslation } from "react-i18next";
 import { Camera, Keyboard, QrCode } from "lucide-react";
 
 import {
+  COW_NETWORK_TIMEOUT_MS,
+  CowConnectError,
   INVALID_BACKEND_API_KEY_ERROR,
+  cowBackendFromPairing,
   cowBackendFromPayload,
+  isCowPairing,
+  pairCowTarget,
   parseCowConnectionPayload,
   testCowEndpoint,
   type CowErrorCode,
@@ -29,13 +34,14 @@ import { cn } from "#/utils/utils";
 
 /**
  * The Cow connection channel: scan the QR code the Cow host shows, or type the
- * address it prints. Either way the result is one backend record registered
- * through the ordinary backend store, so a Cow connection behaves exactly like
- * any other remote agent server afterwards (health polling, switching, removal).
+ * address and the pairing code printed beside it. Both paths redeem the code
+ * at the host for a device token, and the result is one backend record
+ * registered through the ordinary backend store — so a Cow connection behaves
+ * like any other backend afterwards (health polling, switching, removal).
  */
 
 const SCAN_POLL_MS = 350;
-const PROBE_TIMEOUT_MS = 5000;
+const PAIR_TIMEOUT_MS = COW_NETWORK_TIMEOUT_MS;
 
 type Mode = "scan" | "manual";
 type Status =
@@ -56,7 +62,7 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
   const [mode, setMode] = React.useState<Mode>(canScan ? "scan" : "manual");
   const [status, setStatus] = React.useState<Status>({ kind: "idle" });
   const [address, setAddress] = React.useState("");
-  const [apiKey, setApiKey] = React.useState("");
+  const [code, setCode] = React.useState("");
   const [name, setName] = React.useState("");
 
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
@@ -64,6 +70,12 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
   const pollRef = React.useRef<number | null>(null);
   const fileRef = React.useRef<HTMLInputElement | null>(null);
   const settledRef = React.useRef(false);
+  // The typed pairing code is read through a ref so a scan that lands while
+  // the field holds a code still uses it, without re-creating `connect`.
+  const codeRef = React.useRef("");
+  const nameRef = React.useRef("");
+  codeRef.current = code;
+  nameRef.current = name;
 
   const stopScanning = React.useCallback(() => {
     if (pollRef.current !== null) {
@@ -79,32 +91,45 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
   React.useEffect(() => stopScanning, [stopScanning]);
 
   const connect = React.useCallback(
-    async (payload: CowPayload) => {
+    async (payload: CowPayload, typedCode: string) => {
       if (settledRef.current) return;
       if (!payload.ok) {
-        setStatus({ kind: "error", message: cowErrorMessage(payload.error.code, t) });
+        setStatus({
+          kind: "error",
+          message: cowErrorMessage(payload.error.code, t),
+        });
         return;
       }
 
       settledRef.current = true;
       stopScanning();
       setStatus({ kind: "connecting" });
-      const draft = cowBackendFromPayload(payload);
-      // An explicit key typed over a QR-supplied one wins: the QR may carry a
-      // short-lived pairing key while the user wants a saved long-lived one.
-      const withKey = apiKey.trim() ? { ...draft, apiKey: apiKey.trim() } : draft;
-      const named = name.trim() ? { ...withKey, name: name.trim() } : withKey;
+      const nameOverride = nameRef.current.trim();
 
       try {
-        await testCowEndpoint(named, PROBE_TIMEOUT_MS);
-        addBackend(named);
+        // A payload that carries both an endpoint and a key was printed for a
+        // host that needs no pairing: probe it as the agent-server it is.
+        if (!isCowPairing(payload) && !typedCode.trim() && payload.apiKey) {
+          const draft = cowBackendFromPayload(payload);
+          const named = nameOverride ? { ...draft, name: nameOverride } : draft;
+          await testCowEndpoint(named, PAIR_TIMEOUT_MS);
+          addBackend(named);
+          onClose();
+          return;
+        }
+
+        const target = isCowPairing(payload)
+          ? payload.pairing
+          : { code: typedCode.trim(), urls: [payload.host] };
+        const pairing = await pairCowTarget(target, PAIR_TIMEOUT_MS);
+        addBackend(cowBackendFromPairing(pairing, nameOverride));
         onClose();
       } catch (error) {
-        setStatus({ kind: "error", message: probeErrorMessage(error, t) });
+        setStatus({ kind: "error", message: connectErrorMessage(error, t) });
         settledRef.current = false;
       }
     },
-    [addBackend, apiKey, name, onClose, stopScanning, t],
+    [addBackend, onClose, stopScanning, t],
   );
 
   const beginScanning = React.useCallback(async () => {
@@ -123,7 +148,8 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
     pollRef.current = window.setInterval(async () => {
       try {
         const text = await readQrFromVideo(video);
-        if (text) await connect(parseCowConnectionPayload(text));
+        if (text)
+          await connect(parseCowConnectionPayload(text), codeRef.current);
       } catch {
         // A dropped frame is not a failure; the next tick retries.
       }
@@ -138,8 +164,10 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
 
   const onPickImage = React.useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      event.target.value = "";
+      const input = event.currentTarget;
+      const file = input.files?.[0];
+      // Reset so picking the same screenshot twice still fires a change event.
+      input.value = "";
       if (!file) return;
       setStatus({ kind: "connecting" });
       try {
@@ -151,7 +179,7 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
           });
           return;
         }
-        await connect(parseCowConnectionPayload(text));
+        await connect(parseCowConnectionPayload(text), codeRef.current);
       } catch {
         setStatus({ kind: "error", message: t(I18nKey.COW$SCAN_FAILED) });
       }
@@ -163,17 +191,18 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
     (event: React.FormEvent) => {
       event.preventDefault();
       // The parser already applies the default port and the http/https choice;
-      // the name field here overrides whatever label the payload carried.
-      void connect(parseCowConnectionPayload(address));
+      // a pasted pairing link carries its own code, and the field is used for
+      // a bare address.
+      void connect(parseCowConnectionPayload(address), code);
     },
-    [address, connect],
+    [address, code, connect],
   );
 
   const isBusy = status.kind === "connecting";
 
   return (
     <ModalBackdrop onClose={onClose} aria-label={t(I18nKey.COW$TITLE)}>
-      <div className="relative flex h-full w-full flex-col bg-container border border-bordered/50 rounded-xl overflow-hidden sm:h-auto sm:max-h-[85dvh] sm:w-[560px]">
+      <div className="relative flex h-full w-full flex-col bg-surface border border-border rounded-xl overflow-hidden sm:h-auto sm:max-h-175 sm:w-140">
         <div className="flex items-center justify-between px-4 py-3 shrink-0">
           <h2 className={modalTitleLgClassName}>{t(I18nKey.COW$TITLE)}</h2>
           <ModalCloseButton onClose={onClose} testId="cow-connect-close" />
@@ -205,7 +234,7 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
         <div className="flex-1 overflow-y-auto px-4 pb-4 flex flex-col gap-4">
           {mode === "scan" && canScan ? (
             <div className="flex flex-col gap-3">
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-level-2 border border-bordered/40">
+              <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-surface-deep border border-border-subtle">
                 <video
                   ref={videoRef}
                   className="size-full object-cover"
@@ -215,13 +244,15 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
                 />
                 {status.kind === "scanning" ? (
                   <div className="pointer-events-none absolute inset-0 flex items-end justify-center pb-3">
-                    <span className="rounded bg-black/60 px-2 py-1 text-xs text-white">
+                    <span className="rounded bg-surface-deep/80 px-2 py-1 text-xs text-foreground">
                       {t(I18nKey.COW$SCANNING)}
                     </span>
                   </div>
                 ) : null}
               </div>
-              <p className="text-xs text-tertiary">{t(I18nKey.COW$SCAN_POINT)}</p>
+              <p className="text-xs text-tertiary">
+                {t(I18nKey.COW$SCAN_POINT)}
+              </p>
               <div className="flex flex-wrap gap-2">
                 {status.kind === "scanning" ? (
                   <BrandButton
@@ -298,14 +329,14 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
                 isDisabled={isBusy}
               />
               <SettingsInput
-                testId="cow-api-key"
-                name="cow-api-key"
-                type="password"
-                label={t(I18nKey.COW$API_KEY_LABEL)}
-                value={apiKey}
-                onChange={setApiKey}
-                hint={t(I18nKey.COW$API_KEY_HELPER)}
-                showOptionalTag
+                testId="cow-pairing-code"
+                name="cow-pairing-code"
+                type="text"
+                label={t(I18nKey.COW$CODE_LABEL)}
+                placeholder={t(I18nKey.COW$CODE_PLACEHOLDER)}
+                value={code}
+                onChange={setCode}
+                hint={t(I18nKey.COW$CODE_HELPER)}
                 isDisabled={isBusy}
               />
               <SettingsInput
@@ -319,7 +350,9 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
                 isDisabled={isBusy}
               />
               {!canScan ? (
-                <p className="text-xs text-tertiary">{t(I18nKey.COW$SCAN_NONE)}</p>
+                <p className="text-xs text-tertiary">
+                  {t(I18nKey.COW$SCAN_NONE)}
+                </p>
               ) : null}
               <div className="flex justify-end gap-2">
                 <BrandButton
@@ -359,7 +392,7 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
             <p
               role="alert"
               data-testid="cow-error"
-              className="rounded-md border border-danger/40 bg-danger-subtle/20 px-3 py-2 text-sm text-danger"
+              className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
             >
               {status.message}
             </p>
@@ -394,7 +427,7 @@ function ModeTab({
         "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm",
         active
           ? "bg-primary/10 text-primary"
-          : "text-tertiary hover:bg-hover-opaque",
+          : "text-tertiary hover:bg-interactive-hover",
       )}
     >
       {icon}
@@ -404,9 +437,47 @@ function ModeTab({
 }
 
 /** Map a parse failure to the wording that tells the user what to fix. */
-function cowErrorMessage(code: CowErrorCode, t: (key: string) => string): string {
+function cowErrorMessage(
+  code: CowErrorCode,
+  t: (key: string) => string,
+): string {
   if (code === "insecure-remote") return t(I18nKey.COW$ERR_INSECURE);
+  if (code === "no-code") return t(I18nKey.COW$ERR_CODE_INVALID);
   return t(I18nKey.COW$ERR_HOST);
+}
+
+/**
+ * Map a pairing failure to user wording. The reasons are the host's own
+ * refusals (a spent code, a throttle) or the address failing to answer as a
+ * Cow host, and each one has a different thing for the user to do about it.
+ */
+function connectErrorMessage(
+  error: unknown,
+  t: (key: string) => string,
+): string {
+  if (error instanceof CowConnectError) {
+    switch (error.reason) {
+      case "invalid_code":
+        return t(I18nKey.COW$ERR_CODE_INVALID);
+      case "locked":
+        return t(I18nKey.COW$ERR_CODE_LOCKED);
+      case "code_missing":
+        return t(I18nKey.COW$ERR_CODE_REQUIRED);
+      case "not_cowagent":
+        return t(I18nKey.COW$ERR_NOT_COW);
+      case "outdated":
+        return t(I18nKey.COW$ERR_OUTDATED);
+      case "login":
+        return t(I18nKey.COW$ERR_LOGIN);
+      case "timeout":
+        return t(I18nKey.COW$ERR_TIMEOUT);
+      case "unreachable":
+        return t(I18nKey.COW$ERR_UNREACHABLE);
+      default:
+        break;
+    }
+  }
+  return probeErrorMessage(error, t);
 }
 
 /**
@@ -416,7 +487,10 @@ function cowErrorMessage(code: CowErrorCode, t: (key: string) => string): string
  */
 function probeErrorMessage(error: unknown, t: (key: string) => string): string {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  if (message === INVALID_BACKEND_API_KEY_ERROR || message === "API key required") {
+  if (
+    message === INVALID_BACKEND_API_KEY_ERROR ||
+    message === "API key required"
+  ) {
     return t(I18nKey.COW$ERR_KEY);
   }
   if (
@@ -425,7 +499,11 @@ function probeErrorMessage(error: unknown, t: (key: string) => string): string {
   ) {
     return t(I18nKey.COW$ERR_OLD_SERVER);
   }
-  if (error instanceof Error && "code" in error && (error as { code?: string }).code === "AGENT_SERVER_UNKNOWN_VERSION") {
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    (error as { code?: string }).code === "AGENT_SERVER_UNKNOWN_VERSION"
+  ) {
     return t(I18nKey.COW$ERR_OLD_SERVER);
   }
   return `${t(I18nKey.COW$FAILED)}${isCorsOrNetworkError(error) ? `: ${t(I18nKey.COW$ERR_UNREACHABLE)}` : ` (${message})`}`;

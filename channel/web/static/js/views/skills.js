@@ -900,7 +900,7 @@ const SKILL_SOURCE_LABELS = {
     cowhub: 'Cow Skill Hub', github: 'GitHub', clawhub: 'ClawHub', url: 'URL',
 };
 
-const SKILL_UPLOAD_MAX_BYTES = 50 * 1024 * 1024;
+const SKILL_UPLOAD_MAX_BYTES = 100 * 1024 * 1024;
 
 const skillAdd = {
     tab: 'market',
@@ -2086,12 +2086,12 @@ function resetSkillViewer() {
 // written - so it posts straight to /api/skills/create.
 // ---------------------------------------------------------------------
 
-// The server's own ceilings for a form's attachments, mirrored so a 50 MB
+// The server's own ceilings for a form's attachments, mirrored so a 100 MB
 // folder is refused here rather than after being uploaded. See
 // SkillService.MAX_UPLOAD_*.
 const SKILL_UPLOAD_MAX_FILES = 500;
-const SKILL_UPLOAD_MAX_FILE_SIZE = 10 * 1024 * 1024;
-const SKILL_UPLOAD_MAX_TOTAL_SIZE = 50 * 1024 * 1024;
+const SKILL_UPLOAD_MAX_FILE_SIZE = 100 * 1024 * 1024;
+const SKILL_UPLOAD_MAX_TOTAL_SIZE = 100 * 1024 * 1024;
 
 let _skillCreateFiles = [];
 let _skillAttachMenuReady = false;

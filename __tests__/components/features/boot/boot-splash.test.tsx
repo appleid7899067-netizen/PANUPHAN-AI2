@@ -15,22 +15,12 @@ describe("BootSplash", () => {
     vi.useRealTimers();
   });
 
-  it("introduces the product and the assistant before the app paints", () => {
+  it("opens the app on the PANUPHAN AI intro poster", () => {
     renderWithProviders(<BootSplash />);
 
     const splash = screen.getByTestId("boot-splash");
-    expect(splash).toHaveTextContent(BRAND.name);
-    expect(splash).toHaveTextContent(MAIN_BOT.name);
-    expect(splash).toHaveTextContent("BOOT$TAGLINE");
-    expect(splash).toHaveTextContent("HOME$LOADING");
-  });
-
-  it("paints the PANUPHAN AI mark", () => {
-    renderWithProviders(<BootSplash />);
-
-    const mark = screen.getByTestId("boot-splash-mark");
-    expect(mark.tagName).toBe("IMG");
-    expect(mark.getAttribute("src")).toContain("nova-logo");
+    expect(splash).toHaveClass("panuphan-intro-backdrop");
+    expect(splash).toHaveAccessibleName(`${BRAND.name} — ${MAIN_BOT.name}`);
   });
 
   it("fades out and unmounts itself once the app has booted", () => {

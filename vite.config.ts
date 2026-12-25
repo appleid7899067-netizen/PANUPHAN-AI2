@@ -371,6 +371,10 @@ export default defineConfig(({ command, mode }) => {
         // the browser and dev crashes with ``ReferenceError: exports is not
         // defined`` on the first import of agent-settings.tsx.
         "shell-quote",
+        // CJS decoder for the Cow QR scanner (`src/utils/cow-qr.ts`); without
+        // pre-bundling the dev server serves it raw and the app fails to boot
+        // with "does not provide an export named 'default'".
+        "jsqr",
         // Imported lazily by the markdown ```mermaid renderer. Its ESM build
         // imports CJS packages (dayjs) that fail when served raw.
         "mermaid",

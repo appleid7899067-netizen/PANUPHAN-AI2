@@ -23,7 +23,7 @@ let _knowledgeGraphLoaded = false;
 let _knowledgeTab = 'docs';
 let _knowledgeHasPages = false;
 const KNOWLEDGE_IMPORT_MAX_FILES = 100;
-const KNOWLEDGE_IMPORT_MAX_FILE_SIZE = 10 * 1024 * 1024;
+const KNOWLEDGE_IMPORT_MAX_FILE_SIZE = 100 * 1024 * 1024;
 const KNOWLEDGE_IMPORT_MAX_TOTAL_SIZE = 200 * 1024 * 1024;
 
 // Which Agent's knowledge base the page is viewing. Persisted like the memory
@@ -738,7 +738,7 @@ function openKnowledgeDocumentEditor(category) {
             }
             if (!value.content.trim()) return currentLang === 'zh' ? '内容不能为空' : 'Content is required';
             if (new Blob([value.content]).size > KNOWLEDGE_IMPORT_MAX_FILE_SIZE) {
-                return currentLang === 'zh' ? '内容不能超过 10MB' : 'Content cannot exceed 10MB';
+                return currentLang === 'zh' ? '内容不能超过 100MB' : 'Content cannot exceed 100MB';
             }
             return '';
         },
@@ -830,7 +830,7 @@ function validateKnowledgeImportFiles(files) {
     for (const file of files) {
         total += file.size || 0;
         if ((file.size || 0) > KNOWLEDGE_IMPORT_MAX_FILE_SIZE) {
-            return currentLang === 'zh' ? `${file.name} 超过 10MB` : `${file.name} exceeds 10MB`;
+            return currentLang === 'zh' ? `${file.name} 超过 100MB` : `${file.name} exceeds 100MB`;
         }
     }
     if (total > KNOWLEDGE_IMPORT_MAX_TOTAL_SIZE) {

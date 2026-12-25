@@ -7,12 +7,12 @@ import { Field, TextInput } from '../settings/primitives'
 /** The form's id, so the add dialog's footer button can submit it from outside. */
 export const SKILL_CREATE_FORM_ID = 'skill-create-form'
 
-// The server's own ceilings for a form's attachments, mirrored so a 50 MB
+// The server's own ceilings for a form's attachments, mirrored so a 100 MB
 // folder is refused here rather than after being uploaded. See
 // SkillService.MAX_UPLOAD_*.
 const SKILL_UPLOAD_MAX_FILES = 500
-const SKILL_UPLOAD_MAX_FILE_SIZE = 10 * 1024 * 1024
-const SKILL_UPLOAD_MAX_TOTAL_SIZE = 50 * 1024 * 1024
+const SKILL_UPLOAD_MAX_FILE_SIZE = 100 * 1024 * 1024
+const SKILL_UPLOAD_MAX_TOTAL_SIZE = 100 * 1024 * 1024
 
 // `webkitdirectory` is what turns a file input into a folder picker; React's
 // typings do not carry the attribute.

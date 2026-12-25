@@ -12,6 +12,7 @@ describe("provider registry", () => {
       "anthropic",
       "google",
       "openrouter",
+      "sandbase",
       "openai-compatible",
       "openhands",
       "cow",

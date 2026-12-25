@@ -7,7 +7,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  */
 const config: CapacitorConfig = {
   appId: "ai.panuphan.novaagent",
-  appName: "PANU AI",
+  appName: "ภาณุ",
   webDir: "build-mobile",
   android: {
     // Self-hosted Agent Servers are commonly plain http:// on a LAN, and the

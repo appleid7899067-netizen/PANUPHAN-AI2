@@ -46,7 +46,7 @@ interface KnowledgePageProps {
 type Tab = 'docs' | 'graph'
 
 const KNOWLEDGE_IMPORT_MAX_FILES = 100
-const KNOWLEDGE_IMPORT_MAX_FILE_SIZE = 10 * 1024 * 1024
+const KNOWLEDGE_IMPORT_MAX_FILE_SIZE = 100 * 1024 * 1024
 const KNOWLEDGE_IMPORT_MAX_TOTAL_SIZE = 200 * 1024 * 1024
 
 // Pages the Agent maintains: index.md is regenerated from the tree and log.md

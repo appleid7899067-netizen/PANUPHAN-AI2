@@ -8,9 +8,9 @@ const catalog = JSON.parse(
 ) as Record<string, Record<string, string>>;
 
 describe("MAIN_BOT", () => {
-  it("is PANU AI, never the retired working title", () => {
-    expect(MAIN_BOT.name).toBe("PANU AI");
-    expect(MAIN_BOT.name).not.toMatch(/Nova|Agent Canvas/);
+  it("is ภาณุ, never the retired working title", () => {
+    expect(MAIN_BOT.name).toBe("ภาณุ");
+    expect(MAIN_BOT.name).not.toMatch(/Nova|Agent Canvas|PANU AI/);
   });
 
   it("greets in every supported locale and always names itself", () => {
@@ -18,10 +18,10 @@ describe("MAIN_BOT", () => {
 
     expect(Object.keys(greeting)).toHaveLength(17);
     expect(greeting.th).toBe(
-      "สวัสดีครับ ผม PANU AI ผู้ช่วยหลักของ PANUPHAN AI — พร้อมลงมือสร้างผลงานที่ยิ่งใหญ่ให้คุณ",
+      "สวัสดีครับ ผมภาณุ — พูดไม่เก่ง แต่โค้ดเขียนจบก่อนกาแฟหมดแก้ว",
     );
     expect(greeting.en).toBe(
-      "Hi, I'm PANU AI, your main assistant at PANUPHAN AI — ready to build something great with you.",
+      "Hi, I'm ภาณุ, your main assistant at PANUPHAN AI — ready to build something great with you.",
     );
 
     for (const [locale, text] of Object.entries(greeting)) {

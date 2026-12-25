@@ -23,6 +23,7 @@ from models.custom_provider import (
     parse_custom_bot_type,
 )
 from models.cowagent_provider import resolve_cowagent_credentials
+from models.sandbase_provider import resolve_sandbase_credentials
 from models.chatgpt.chat_gpt_session import ChatGPTSession
 from models.openai.open_ai_image import OpenAIImage
 from models.session_manager import SessionManager
@@ -56,6 +57,8 @@ class ChatGPTBot(Bot, OpenAIImage, OpenAICompatibleBot):
             extra_headers = resolve_custom_headers(self._bot_type)
         elif self._bot_type == const.COWAGENT:
             self._api_key, self._api_base = resolve_cowagent_credentials()
+        elif self._bot_type == const.SANDBASE:
+            self._api_key, self._api_base = resolve_sandbase_credentials()
         else:
             self._api_key = conf().get("open_ai_api_key")
             self._api_base = conf().get("open_ai_api_base") or None
@@ -106,6 +109,9 @@ class ChatGPTBot(Bot, OpenAIImage, OpenAICompatibleBot):
         elif self._bot_type == const.COWAGENT:
             api_key, api_base = resolve_cowagent_credentials()
             model = conf().get("model", "gpt-3.5-turbo")
+        elif self._bot_type == const.SANDBASE:
+            api_key, api_base = resolve_sandbase_credentials()
+            model = conf().get("model", "gpt-3.5-turbo")
         else:
             api_key = conf().get("open_ai_api_key")
             api_base = conf().get("open_ai_api_base")
@@ -131,8 +137,9 @@ class ChatGPTBot(Bot, OpenAIImage, OpenAICompatibleBot):
     def _openai_api_type(self) -> str:
         """``open_ai_api_type`` applies to the OpenAI endpoint only; custom
         providers keep the default routing. The CowAgent API serves every
-        model, gpt-6 included, over Chat Completions."""
-        if self._bot_type == const.COWAGENT:
+        model, gpt-6 included, over Chat Completions, and Sandbase exposes
+        chat completions only."""
+        if self._bot_type in (const.COWAGENT, const.SANDBASE):
             return responses_adapter.API_TYPE_CHAT
         is_custom, _ = parse_custom_bot_type(self._bot_type)
         if is_custom:
@@ -256,6 +263,10 @@ class ChatGPTBot(Bot, OpenAIImage, OpenAICompatibleBot):
                 cowagent_key, api_base = resolve_cowagent_credentials()
                 model = context.get("gpt_model") or conf().get("model", "gpt-4o")
                 api_key = context.get("openai_api_key") or cowagent_key
+            elif self._bot_type == const.SANDBASE:
+                sandbase_key, api_base = resolve_sandbase_credentials()
+                model = context.get("gpt_model") or conf().get("model", "gpt-4o")
+                api_key = context.get("openai_api_key") or sandbase_key
             else:
                 model = context.get("gpt_model") or conf().get("model", "gpt-4o")
                 api_key = context.get("openai_api_key") or conf().get("open_ai_api_key")

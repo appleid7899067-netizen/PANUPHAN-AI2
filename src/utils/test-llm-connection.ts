@@ -45,6 +45,7 @@ const DEFAULT_TIMEOUT_MS = 20000;
 const KNOWN_PROVIDER_BASE_URLS: Record<string, string> = {
   openai: "https://api.openai.com/v1",
   moonshot: "https://api.kimi.com/coding/v1",
+  sandbase: "https://api.sandbase.ai/v1",
 };
 
 const MAX_REPLY_LENGTH = 80;

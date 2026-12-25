@@ -3,6 +3,7 @@ export type ProviderId =
   | "anthropic"
   | "google"
   | "openrouter"
+  | "sandbase"
   | "openai-compatible"
   | "openhands"
   | "cow";
@@ -48,6 +49,14 @@ export const PROVIDER_REGISTRY: readonly ProviderDefinition[] = [
     supportsModelListing: true,
     defaultBaseUrl: "https://openrouter.ai/api/v1",
     credentialPrefix: "PANUPHAN_CLOUD_OPENROUTER",
+  },
+  {
+    id: "sandbase",
+    name: "Sandbase",
+    category: "gateway",
+    supportsModelListing: true,
+    defaultBaseUrl: "https://api.sandbase.ai/v1",
+    credentialPrefix: "PANUPHAN_CLOUD_SANDBASE",
   },
   {
     id: "openai-compatible",

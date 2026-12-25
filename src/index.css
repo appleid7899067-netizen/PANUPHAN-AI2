@@ -223,6 +223,17 @@ html[data-nova-wallpaper] [data-agent-server-ui] [data-nova-panel] {
   backdrop-filter: blur(18px);
 }
 
+/* The PANUPHAN AI intro poster: painted by the boot splash and by the first-run
+   gates so the app opens on its own artwork. Selectors that contain the
+   [data-agent-server-ui] scope are left untouched by the prefixer. */
+[data-agent-server-ui] .panuphan-intro-backdrop {
+  background-color: var(--oh-color-base);
+  background-image: url("./assets/branding/panuphan-intro.webp");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
 /* ── novaagent streaming styles ───────────────────────────────────────── */
 /* The chat marks a reply still being written with data-streaming="true" and
    the chosen animation lives on <html data-nova-streaming>. Styles only add

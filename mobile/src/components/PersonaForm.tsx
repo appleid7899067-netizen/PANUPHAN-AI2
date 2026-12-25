@@ -11,7 +11,7 @@ import {pickAgentAvatar} from '../utils/agentAvatar';
 import {AgentAvatar} from './AgentAvatar';
 import {Icon} from './Icon';
 
-const DEFAULT_NAME = 'CowAgent';
+const DEFAULT_NAME = 'PANUPHAN AI2';
 const AVATAR_SIZE = 64;
 const STYLES: MessageKey[] = [
   'chat_persona_style_pro',

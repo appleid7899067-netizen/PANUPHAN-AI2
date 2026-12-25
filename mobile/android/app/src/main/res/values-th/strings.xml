@@ -1,11 +1,11 @@
 <resources>
-    <string name="app_name">PANUPHAN AI</string>
+    <string name="app_name">PANUPHAN AI2</string>
     <string name="reminder_channel">การเตือน</string>
     <string name="reply_channel">คำตอบ</string>
     <string name="health_rationale_title">วิธีใช้ข้อมูลสุขภาพของคุณ</string>
-    <string name="control_service_label">การควบคุมแอปของ PANUPHAN AI</string>
-    <string name="control_service_description">เมื่อคุณสั่งให้ PANUPHAN AI ทำงานในแอปอื่น มันจะอ่านหน้าจอของแอปนั้นและแตะ พิมพ์ หรือเลื่อนให้คุณ มันจะขออนุญาตคุณก่อนในทุกบทสนทนา แสดงสิ่งที่กำลังทำไว้บนสุดของหน้าจอ และหยุดทันทีที่คุณแตะ \"เข้ามาทำเอง\" มันไม่เคยอ่านหรือพิมพ์รหัสผ่าน</string>
-    <string name="control_running">PANUPHAN AI กำลังทำงานใน %1$s</string>
+    <string name="control_service_label">การควบคุมแอปของ PANUPHAN AI2</string>
+    <string name="control_service_description">เมื่อคุณสั่งให้ PANUPHAN AI2 ทำงานในแอปอื่น มันจะอ่านหน้าจอของแอปนั้นและแตะ พิมพ์ หรือเลื่อนให้คุณ มันจะขออนุญาตคุณก่อนในทุกบทสนทนา แสดงสิ่งที่กำลังทำไว้บนสุดของหน้าจอ และหยุดทันทีที่คุณแตะ \"เข้ามาทำเอง\" มันไม่เคยอ่านหรือพิมพ์รหัสผ่าน</string>
+    <string name="control_running">PANUPHAN AI2 กำลังทำงานใน %1$s</string>
     <string name="control_step_start">เปิดแอปแล้ว เริ่มทำงาน</string>
     <string name="control_step_read">กำลังอ่านหน้าจอ</string>
     <string name="control_step_tap">ขั้นที่ %1$d: แตะ \"%2$s\"</string>
@@ -17,7 +17,7 @@
     <string name="control_take_over">เข้ามาทำเอง</string>
     <string name="control_taken_over">หยุดแล้ว เป็นของคุณ</string>
     <string name="control_done">เสร็จสิ้น</string>
-    <string name="control_done_title">PANUPHAN AI ทำงานเสร็จแล้ว</string>
+    <string name="control_done_title">PANUPHAN AI2 ทำงานเสร็จแล้ว</string>
     <string name="control_back">กลับไปที่แชท</string>
     <string name="health_rationale_body">แอปจะอ่านข้อมูลนี้เฉพาะเมื่อคุณถามเอเจนต์เรื่องจำนวนก้าว การนอน อัตราการเต้นหัวใจ ค่าออกซิเจนในเลือด หรือการออกกำลังกาย โดยอ่านเฉพาะวันที่คุณถาม และส่งให้โมเดล AI ที่คุณตั้งไว้เพื่อตอบคุณ เป็นการอ่านเท่านั้น ไม่มีการเขียนข้อมูลลง Health Connect และแอปไม่เก็บสำเนาไว้นอกบทสนทนานั้น คุณปิดสิทธิ์ได้ทุกเมื่อที่นี่</string>
 </resources>

@@ -33,7 +33,7 @@ describe('draftFromConfig', () => {
     expect(d.tools).toEqual(SHARE_DEFAULT_TOOLS);
     expect(d.questions).toHaveLength(2);
     expect(d.quota).toBe('100');
-    expect(d.footerText).toBe('Powered by CowAgent');
+    expect(d.footerText).toBe('Powered by PANUPHAN AI2');
   });
 
   it('reads an existing page, keeping an explicit empty tool list', () => {

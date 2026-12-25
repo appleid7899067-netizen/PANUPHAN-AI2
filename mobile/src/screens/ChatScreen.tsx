@@ -1132,7 +1132,7 @@ export function ChatScreen({route, navigation}: Props) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={trf(showInfo ? 'chat_info_a11y' : 'chat_agent_a11y', {
-              name: agent?.name ?? 'CowAgent',
+              name: agent?.name ?? 'PANUPHAN AI2',
               team: teamSize ? trf('chat_agent_a11y_team', {n: teamSize}) : '',
             })}
             onPress={() => {
@@ -1151,7 +1151,7 @@ export function ChatScreen({route, navigation}: Props) {
               <AgentAvatar agent={agent} isDefault={!agent || agent.id === defaultAgentId} size={24} />
             )}
             <Text style={styles.agentName} numberOfLines={1}>
-              {crew ? crew.map(a => a.name).join(tr('chat_names_sep')) : (agent?.name ?? 'CowAgent')}
+              {crew ? crew.map(a => a.name).join(tr('chat_names_sep')) : (agent?.name ?? 'PANUPHAN AI2')}
             </Text>
             <Icon icon={faChevronDown} size={8} color={t.t3} />
           </Pressable>

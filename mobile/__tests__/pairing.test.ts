@@ -123,7 +123,7 @@ it('tells a server from before pairing apart from a wrong address', async () => 
     .getState()
     .pair({code: 'ABCD-EFGH', urls: ['http://192.168.1.20:9899']})
     .catch(e => e);
-  expect(describePairError(other)).toBe('192.168.1.20:9899 上有服务在响应（HTTP 404），但不是 CowAgent。请检查端口是否填对');
+  expect(describePairError(other)).toBe('192.168.1.20:9899 上有服务在响应（HTTP 404），但不是 PANUPHAN AI2。请检查端口是否填对');
 });
 
 it('says why an address is no CowAgent to pair with', async () => {
@@ -137,7 +137,7 @@ it('says why an address is no CowAgent to pair with', async () => {
   };
   expect(await pairAt(() => 'offline')).toContain('连不上 192.168.1.20:9899');
   expect(await pairAt(() => ({status: 401, body: {}}))).toContain('需要先登录');
-  expect(await pairAt(() => ({body: {hello: 'world'}}))).toContain('不是 CowAgent');
+  expect(await pairAt(() => ({body: {hello: 'world'}}))).toContain('不是 PANUPHAN AI2');
 });
 
 it('reports the most telling failure among the addresses tried', async () => {
@@ -149,7 +149,7 @@ it('reports the most telling failure among the addresses tried', async () => {
     .getState()
     .pair({code: 'ABCD-EFGH', urls: addressCandidates('192.168.1.20:9899')})
     .catch(e => e);
-  expect(describePairError(err)).toContain('不是 CowAgent');
+  expect(describePairError(err)).toContain('不是 PANUPHAN AI2');
 });
 
 it('explains an address that never answered', () => {

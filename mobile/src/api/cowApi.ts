@@ -125,7 +125,7 @@ export async function probeServer(rawUrl: string): Promise<ServerInfo> {
       .request<{version?: string}>('/api/version', {anonymous: true})
       .catch(() => ({version: undefined}));
     return {
-      name: 'CowAgent',
+      name: 'PANUPHAN AI2',
       version: version.version ?? 'unknown',
       ws_url: null,
       auth_required: auth.auth_required,

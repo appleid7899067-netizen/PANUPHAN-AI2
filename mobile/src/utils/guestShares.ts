@@ -11,7 +11,7 @@ export const SHARE_DEFAULT_QUOTA = 100;
 export const SHARE_PASSWORD_MIN = 6;
 export const SHARE_DEFAULT_COLOR = '#4abe6e';
 export const SHARE_COLORS = ['#14b8a6', '#3b82f6', '#6366f1', '#8b5cf6', '#ec4899', '#f97316', '#475569'];
-const FOOTER_TEXT = 'Powered by CowAgent';
+const FOOTER_TEXT = 'Powered by PANUPHAN AI2';
 const FOOTER_URL = 'https://cowagent.ai';
 
 export const TOOL_LABEL: Record<string, string> = {

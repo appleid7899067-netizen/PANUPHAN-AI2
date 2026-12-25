@@ -141,7 +141,7 @@ export function DrawerMenu({
     setTimeout(() => onNavigate(key), SHEET_DISMISS_MS);
   };
 
-  const versionLabel = version ? `CowAgent v${version}` : 'CowAgent';
+  const versionLabel = version ? `PANUPHAN AI2 v${version}` : 'PANUPHAN AI2';
 
   if (view === 'sessions') {
     return (

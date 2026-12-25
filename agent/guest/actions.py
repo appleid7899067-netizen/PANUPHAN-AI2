@@ -234,7 +234,7 @@ def _upload(payload: Dict[str, Any]) -> Dict[str, Any]:
     if not url:
         raise GuestError(400, "No file URL.", "invalid_url")
     limits = (state.effective or {}).get("limits") or {}
-    content = _download(url, int(limits.get("max_upload_mb") or 20) * 1024 * 1024)
+    content = _download(url, int(limits.get("max_upload_mb") or 100) * 1024 * 1024)
     name = str(payload.get("name") or "") or os.path.basename(url.split("?", 1)[0]) or "file"
     vpath = get_service().save_upload(state, session_id, name, content)
     is_image = (mimetypes.guess_type(vpath)[0] or "").startswith("image/")

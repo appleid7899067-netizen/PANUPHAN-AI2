@@ -23,6 +23,7 @@ export const MAP_PROVIDER = {
   replicate: "Replicate",
   voyage: "Voyage AI",
   openrouter: "OpenRouter",
+  sandbase: "Sandbase",
   openhands: "OpenHands",
   lemonade: "Lemonade",
   clarifai: "Clarifai",

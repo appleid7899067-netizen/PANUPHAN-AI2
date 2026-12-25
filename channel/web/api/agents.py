@@ -422,7 +422,7 @@ AVATAR_TYPES = {
     ".webp": "image/webp",
     ".gif": "image/gif",
 }
-MAX_AVATAR_BYTES = 2 * 1024 * 1024
+MAX_AVATAR_BYTES = 100 * 1024 * 1024
 
 
 def _avatar_path(agent_id: str) -> Optional[str]:

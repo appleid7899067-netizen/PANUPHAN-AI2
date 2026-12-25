@@ -263,7 +263,7 @@ class GuestInfoHandler:
             "suggested_questions": cfg.get("suggested_questions") or [],
             "password_required": bool((cfg.get("access") or {}).get("password_required")),
             "upload": "write" in (cfg.get("tools") or []) or "read" in (cfg.get("tools") or []),
-            "max_upload_mb": int((cfg.get("limits") or {}).get("max_upload_mb") or 20),
+            "max_upload_mb": int((cfg.get("limits") or {}).get("max_upload_mb") or 100),
             "voice": _asr_available(),
         })
 
@@ -406,7 +406,7 @@ class GuestUploadHandler:
         if not _ip_allowed(state, "upload", 1 / 3):
             _fail(429, "Too many uploads, please wait a moment.", "rate_limited")
         limits = state.effective.get("limits") or {}
-        max_bytes = int(limits.get("max_upload_mb") or 20) * 1024 * 1024
+        max_bytes = int(limits.get("max_upload_mb") or 100) * 1024 * 1024
         try:
             declared = int(web.ctx.env.get("CONTENT_LENGTH") or 0)
         except ValueError:
@@ -443,7 +443,7 @@ class GuestVoiceHandler:
     """Speech to text for the visitor's mic button, through the owner's ASR
     provider. The recording is transcribed and thrown away."""
 
-    MAX_BYTES = 10 * 1024 * 1024
+    MAX_BYTES = 100 * 1024 * 1024
     MAX_PARTS = 4
 
     def POST(self, share_token):

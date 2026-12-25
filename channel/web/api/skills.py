@@ -592,7 +592,7 @@ class SkillCreateHandler:
 class SkillUploadHandler:
     """Stage an uploaded skill (archive, SKILL.md, or folder) for preview."""
 
-    MAX_TOTAL_BYTES = 50 * 1024 * 1024
+    MAX_TOTAL_BYTES = 100 * 1024 * 1024
     MAX_FILES = 2000
 
     def POST(self):
@@ -603,7 +603,7 @@ class SkillUploadHandler:
 
             content_length = int(getattr(web.ctx, "env", {}).get("CONTENT_LENGTH") or 0)
             if content_length > self.MAX_TOTAL_BYTES:
-                return json.dumps({"status": "error", "message": "upload too large (max 50 MB)"})
+                return json.dumps({"status": "error", "message": "upload too large (max 100 MB)"})
             params = _multipart_lists(self.MAX_FILES * 2 + 16)
             agent_id = _scoped_agent_id(params)
             uploaded = params.get("files") or []
@@ -624,7 +624,7 @@ class SkillUploadHandler:
                 content = _read_uploaded_file_bytes_limited(file_obj, self.MAX_TOTAL_BYTES)
                 total += len(content)
                 if total > self.MAX_TOTAL_BYTES:
-                    return json.dumps({"status": "error", "message": "upload too large (max 50 MB)"})
+                    return json.dumps({"status": "error", "message": "upload too large (max 100 MB)"})
                 files.append((rel, content))
 
             token, path = _staging.create(agent_id)

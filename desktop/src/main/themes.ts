@@ -24,7 +24,7 @@ import zlib from 'zlib'
 
 const THEMES_DIRNAME = 'themes'
 // Max bytes for an inlined image (mirrors the theme spec limit).
-const MAX_IMAGE_BYTES = 16 * 1024 * 1024
+const MAX_IMAGE_BYTES = 100 * 1024 * 1024
 const IMAGE_MIME: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -262,7 +262,7 @@ export function loadThemes(): Record<string, unknown>[] {
 // folder. Only theme.json and images are copied; anything else (including
 // hidden files and macOS __MACOSX metadata) is skipped.
 
-const MAX_IMPORT_BYTES = 64 * 1024 * 1024
+const MAX_IMPORT_BYTES = 100 * 1024 * 1024
 const MAX_IMPORT_FILES = 200
 
 export type ThemeImportResult =

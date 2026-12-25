@@ -46,13 +46,13 @@ FONT_MIME = {
 WALLPAPER_FILES = ("wallpaper.jpg", "wallpaper.jpeg", "wallpaper.png", "wallpaper.webp")
 LOGO_FILES = ("logo.png", "logo.svg", "logo.webp", "logo.jpg", "logo.jpeg")
 FONT_FILES = ("font.woff2", "font.ttf", "font.otf")
-MAX_FONT_BYTES = 8 * 1024 * 1024
+MAX_FONT_BYTES = 100 * 1024 * 1024
 # The folder the console's own "customize" panel writes into when none is named.
 CUSTOM_THEME_ID = "custom"
 
 MAX_JSON_BYTES = 256 * 1024
-MAX_IMAGE_BYTES = 16 * 1024 * 1024
-MAX_IMPORT_BYTES = 64 * 1024 * 1024
+MAX_IMAGE_BYTES = 100 * 1024 * 1024
+MAX_IMPORT_BYTES = 100 * 1024 * 1024
 MAX_IMPORT_FILES = 200
 
 

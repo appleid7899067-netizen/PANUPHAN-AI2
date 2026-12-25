@@ -56,7 +56,7 @@ LIMIT_SPECS: Dict[str, Tuple[int, int, int]] = {
     "max_turns": (1, 1000, 50),
     "daily_tokens": (0, 1_000_000_000, 200_000),
     "run_timeout_seconds": (10, 3600, 300),
-    "max_upload_mb": (1, 200, 20),
+    "max_upload_mb": (1, 200, 100),
     "max_work_mb": (10, 4096, 200),
     "session_ttl_hours": (1, 720, 72),
     # Questions one visitor may ask per day, across all their conversations.

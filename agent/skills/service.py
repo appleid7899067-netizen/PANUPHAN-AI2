@@ -121,8 +121,8 @@ class SkillService:
     # still bounding what an upload - or a package downloaded from a hub - can
     # unpack into the workspace.
     MAX_UPLOAD_FILES = 500
-    MAX_UPLOAD_FILE_SIZE = 10 * 1024 * 1024
-    MAX_UPLOAD_TOTAL_SIZE = 50 * 1024 * 1024
+    MAX_UPLOAD_FILE_SIZE = 100 * 1024 * 1024
+    MAX_UPLOAD_TOTAL_SIZE = 100 * 1024 * 1024
 
     # How deep a skill's file tree is walked. A skill is instructions plus a few
     # scripts and resources, so this is far past any real one; it is here

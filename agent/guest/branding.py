@@ -14,7 +14,7 @@ import tempfile
 from typing import Dict, Optional, Tuple
 
 COLOR_RE = re.compile(r"^#[0-9a-f]{6}$")
-MAX_LOGO_BYTES = 2 * 1024 * 1024
+MAX_LOGO_BYTES = 100 * 1024 * 1024
 LOGO_STEM = "logo"
 # Raster formats only: an SVG logo could carry script.
 LOGO_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}

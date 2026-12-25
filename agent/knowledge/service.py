@@ -114,7 +114,7 @@ class KnowledgeService:
     )
     IMPORT_EXTENSIONS = {".md", ".txt"}
     MAX_IMPORT_FILES = 100
-    MAX_IMPORT_FILE_SIZE = 10 * 1024 * 1024
+    MAX_IMPORT_FILE_SIZE = 100 * 1024 * 1024
     MAX_IMPORT_TOTAL_SIZE = 200 * 1024 * 1024
 
     # One reindex queue per knowledge root, shared by every instance in the

@@ -187,6 +187,16 @@ PROVIDER_MODELS = OrderedDict([
         "api_base_placeholder": "",
         "models": _RECOMMENDED_MODELS,
     }),
+    ("sandbase", {
+        "label": "Sandbase",
+        "api_key_field": "sandbase_api_key",
+        "api_base_key": "sandbase_api_base",
+        "api_base_default": const.SANDBASE_API_BASE,
+        "api_base_placeholder": _PLACEHOLDER_V1,
+        # The gateway fronts every external vendor, so the presets are the
+        # same recommended models the other aggregators offer.
+        "models": _RECOMMENDED_MODELS,
+    }),
     ("custom", {
         "label": {"zh": "自定义", "en": "Custom"},
         "api_key_field": "custom_api_key",

@@ -81,6 +81,20 @@ machine.
 The owner's remaining step is one `npm ci && npm run android:apk` on his box; the exported
 `websites/nova-cow-channel.patch` is superseded and kept only as a backup.
 
+## PANUPHAN-AI2 — the current repo (2026-12-25)
+
+`https://github.com/appleid7899067-netizen/PANUPHAN-AI2` is now the canonical repo (real
+history, ~6.2k commits; the `PANUPHAN-AI` / `PANUPHAN-xAI` copies are orphan/thin variants).
+It holds **two** apps:
+
+- repo root — the thin Capacitor client described on this page (~12 MB APK), plus the two fixes
+  ported here: `usesCleartextTraffic` + `network_security_config.xml` and the `jsqr` QR fallback.
+- `mobile/` — a **standalone React Native + Chaquopy app** (`ai.panuphan.app`, ~65 MB,
+  arm64-v8a, minSdk 24) that runs the Python cow kernel in-device on `127.0.0.1` and talks to
+  it over HTTP. This is where the owner wants mobile development to continue: Thai i18n
+  (14 modules × 2,070 keys) and the "PANUPHAN AI2" rebrand are done, next is a device-picked
+  background image and MCP features. Builds come from `android-check.yml` on push.
+
 ## See also
 
 - [[thin-client-apk-size]] — why "bundle the agent in the APK" is the wrong move

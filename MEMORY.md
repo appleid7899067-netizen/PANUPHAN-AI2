@@ -9,6 +9,11 @@
 - **NovaAgent**, published at `github.com/appleid7899067-netizen/NovaAgent` → the repo is now
   **PANUPHAN AI**: a web/Electron/Android (Capacitor) client for AI coding agents, forked from
   **OpenHands**. Goal: an **APK as light as `cow`** that connects to **any cloud**, OpenHands first.
+- **Canonical repo is now `PANUPHAN-AI2`** (clone `tmp/ai2`) — owner moved all mobile work
+  there. Its `mobile/` is a **React Native + Chaquopy standalone app** (`ai.panuphan.app`,
+  ~65 MB arm64 APK, in-device Python cow kernel) with **Thai i18n + "PANUPHAN AI2" branding
+  done**; next up: background image from device, MCP features. Skill:
+  `skills/panuphan-ai2-mobile/SKILL.md`.
 - A **Cow agent** = the disk/workspace the agent actually runs on. The app connects to it by
   **scanning the host's QR** or **typing its IP**. Added 2026-12-20 (**pushed to `main`** as
   `2b7fae2` + `34e7120`); the parser is the single source of truth for `cowagent://` / JSON /

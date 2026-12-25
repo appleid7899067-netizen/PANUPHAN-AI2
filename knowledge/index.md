@@ -4,7 +4,7 @@ _One line per page: `title — summary`. Grouped by category._
 
 ## projects
 
-- [NovaAgent / PANUPHAN AI](projects/nova-agent.md) — thin Android/web client for OpenHands agents; Capacitor APK, Cow QR+IP connection channel, 512 MB cgroup blocks `npm ci` here
+- [NovaAgent / PANUPHAN AI](projects/nova-agent.md) — thin Capacitor client + the newer PANUPHAN-AI2 repo whose `mobile/` is a standalone RN+Chaquopy app (Thai i18n, branding, APK builds)
 
 ## concepts
 

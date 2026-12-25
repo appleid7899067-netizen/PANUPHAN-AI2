@@ -89,12 +89,12 @@ jobs:
       # resolves its relative paths against. Checkout defaults to the ref this
       # run was dispatched on, so the branch picker selects the core revision.
       - name: Checkout core
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # A read-only deploy key rather than a PAT: grants read on this one repo
       # only and doesn't expire out from under the release.
       - name: Checkout overlay
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ env.OVERLAY_REPO }}
           ref: ${{ inputs.overlay_ref }}
@@ -122,12 +122,12 @@ jobs:
       # Server 2022 — PyInstaller's bootloader targets the interpreter's minimum
       # OS, not the build machine's.
       - name: Set up Python 3.8
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.8"
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "20"
 
@@ -269,7 +269,7 @@ jobs:
       # build is finished by now, so switching the PATH here is harmless.
       - name: Set up Node 22 for wrangler
         if: inputs.upload
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -301,7 +301,7 @@ jobs:
       # installer by hand. Kept short-lived: artifacts bill against storage quota.
       - name: Upload installer artifact (opt-in)
         if: always() && inputs.keep_installer_artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: overlay-win7-x64
           path: |

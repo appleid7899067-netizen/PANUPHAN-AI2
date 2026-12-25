@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">PANU AI</string>
-    <string name="title_activity_main">PANU AI</string>
+    <string name="app_name">ภาณุ</string>
+    <string name="title_activity_main">ภาณุ</string>
     <string name="package_name">ai.panuphan.novaagent</string>
     <string name="custom_url_scheme">ai.panuphan.novaagent</string>
 </resources>

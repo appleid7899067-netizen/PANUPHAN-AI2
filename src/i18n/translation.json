@@ -2242,7 +2242,7 @@
     "th": "URL"
   },
   "HOME$WHAT_TO_WORK_ON": {
-    "en": "What should PANU AI build for you today?",
+    "en": "What should ภาณุ build for you today?",
     "ja": "何に取り組みますか？",
     "zh-CN": "你想处理什么工作？",
     "zh-TW": "你想處理什麼工作？",
@@ -2258,10 +2258,10 @@
     "uk": "Над чим ви хочете працювати?",
     "ca": "En què vols treballar?",
     "id": "Apa yang ingin Anda kerjakan?",
-    "th": "วันนี้อยากให้ PANU AI สร้างอะไรให้คุณ?"
+    "th": "วันนี้อยากให้ภาณุสร้างอะไรให้ครับ?"
   },
   "HOME$ENGINEERING_TASKS_SUBHEADER": {
-    "en": "PANU AI investigates, implements, debugs, tests, reviews, and automates your codebase end to end — so you can focus on the big picture.",
+    "en": "The code, the bugs, the tests, the review — ภาณุ handles it all. You take the credit.",
     "ja": "コードベース全体で、調査、実装、デバッグ、テスト、レビュー、作業の自動化ができます。",
     "zh-CN": "在你的代码库中调查、实现、调试、测试、审查或自动化工作。",
     "zh-TW": "在你的程式碼庫中調查、實作、除錯、測試、審查或自動化工作。",
@@ -2277,7 +2277,7 @@
     "uk": "Досліджуйте, реалізуйте, налагоджуйте, тестуйте, переглядайте або автоматизуйте роботу у вашій кодовій базі.",
     "ca": "Investiga, implementa, depura, prova, revisa o automatitza el treball al teu codi base.",
     "id": "Selidiki, implementasikan, debug, uji, tinjau, atau otomatiskan pekerjaan di seluruh basis kode Anda.",
-    "th": "PANU AI ตรวจสอบ ออกแบบ พัฒนา ดีบัก ทดสอบ รีวิว และทำงานอัตโนมัติในโค้ดของคุณครบวงจร เพื่อให้คุณโฟกัสกับภาพใหญ่ได้เต็มที่"
+    "th": "เขียนโค้ด หาบั๊ก รีวิว และเทสต์ให้จบ — คุณแค่บอก แล้วไปนั่งพักได้เลย"
   },
   "HOME$MODE_TOGGLE_LABEL": {
     "en": "Choose launcher mode",
@@ -17841,7 +17841,7 @@
     "th": "กำลังสร้างรันไทม์..."
   },
   "SUGGESTIONS$WHAT_TO_BUILD": {
-    "en": "What great thing should PANU AI build?",
+    "en": "What great thing should ภาณุ build?",
     "ja": "何を開発しますか？",
     "zh-CN": "你想要构建什么？",
     "zh-TW": "你想要建構什麼？",
@@ -17857,7 +17857,7 @@
     "uk": "Що ви хочете побудувати?",
     "ca": "Què vols construir?",
     "id": "Apa yang ingin Anda bangun?",
-    "th": "อยากให้ PANU AI สร้างอะไรที่ยิ่งใหญ่ให้คุณ?"
+    "th": "อยากให้ภาณุสร้างอะไรดีครับ?"
   },
   "BUTTON$EXPORT_CONVERSATION": {
     "en": "Export Conversation",
@@ -56012,23 +56012,23 @@
     "th": "เชื่อมต่อเครื่องมือเพิ่ม"
   },
   "BOT$PANU_AI_GREETING": {
-    "en": "Hi, I'm PANU AI, your main assistant at PANUPHAN AI — ready to build something great with you.",
-    "ja": "こんにちは、PANU AI です。PANUPHAN AI の主力アシスタントとして、大きな成果を一緒につくりましょう。",
-    "zh-CN": "你好，我是 PANU AI，PANUPHAN AI 的主力助手，随时为你打造出色的成果。",
-    "zh-TW": "你好，我是 PANU AI，PANUPHAN AI 的主力助手，隨時為你打造出色的成果。",
-    "ko-KR": "안녕하세요, PANU AI입니다. PANUPHAN AI의 주력 어시스턴트로서 큰 성과를 함께 만들어 드립니다.",
-    "no": "Hei, jeg er PANU AI, hovedassistenten i PANUPHAN AI — klar til å bygge noe stort for deg.",
-    "it": "Ciao, sono PANU AI, l'assistente principale di PANUPHAN AI — pronto a costruire qualcosa di grande per te.",
-    "pt": "Olá, eu sou o PANU AI, o assistente principal da PANUPHAN AI — pronto para construir algo grandioso para você.",
-    "es": "Hola, soy PANU AI, el asistente principal de PANUPHAN AI — listo para construir algo grande para ti.",
-    "ar": "مرحبًا، أنا PANU AI، المساعد الرئيسي في PANUPHAN AI — جاهز لبناء إنجاز كبير لك.",
-    "fr": "Bonjour, je suis PANU AI, l'assistant principal de PANUPHAN AI — prêt à construire quelque chose de grand pour vous.",
-    "tr": "Merhaba, ben PANU AI — PANUPHAN AI'nın ana asistanı, sizin için büyük işler üretmeye hazırım.",
-    "de": "Hallo, ich bin PANU AI, der Hauptassistent von PANUPHAN AI — bereit, Großes für Sie zu schaffen.",
-    "uk": "Вітаю, я PANU AI — головний помічник PANUPHAN AI, готовий створити для вас щось велике.",
-    "ca": "Hola, sóc en PANU AI, l'assistent principal de PANUPHAN AI — a punt per construir alguna cosa gran per a tu.",
-    "id": "Halo, saya PANU AI, asisten utama PANUPHAN AI — siap membangun hasil besar untuk Anda.",
-    "th": "สวัสดีครับ ผม PANU AI ผู้ช่วยหลักของ PANUPHAN AI — พร้อมลงมือสร้างผลงานที่ยิ่งใหญ่ให้คุณ"
+    "en": "Hi, I'm ภาณุ, your main assistant at PANUPHAN AI — ready to build something great with you.",
+    "ja": "こんにちは、ภาณุ です。PANUPHAN AI の主力アシスタントとして、大きな成果を一緒につくりましょう。",
+    "zh-CN": "你好，我是 ภาณุ，PANUPHAN AI 的主力助手，随时为你打造出色的成果。",
+    "zh-TW": "你好，我是 ภาณุ，PANUPHAN AI 的主力助手，隨時為你打造出色的成果。",
+    "ko-KR": "안녕하세요, ภาณุ입니다. PANUPHAN AI의 주력 어시스턴트로서 큰 성과를 함께 만들어 드립니다.",
+    "no": "Hei, jeg er ภาณุ, hovedassistenten i PANUPHAN AI — klar til å bygge noe stort for deg.",
+    "it": "Ciao, sono ภาณุ, l'assistente principale di PANUPHAN AI — pronto a costruire qualcosa di grande per te.",
+    "pt": "Olá, eu sou o ภาณุ, o assistente principal da PANUPHAN AI — pronto para construir algo grandioso para você.",
+    "es": "Hola, soy ภาณุ, el asistente principal de PANUPHAN AI — listo para construir algo grande para ti.",
+    "ar": "مرحبًا، أنا ภาณุ، المساعد الرئيسي في PANUPHAN AI — جاهز لبناء إنجاز كبير لك.",
+    "fr": "Bonjour, je suis ภาณุ, l'assistant principal de PANUPHAN AI — prêt à construire quelque chose de grand pour vous.",
+    "tr": "Merhaba, ben ภาณุ — PANUPHAN AI'nın ana asistanı, sizin için büyük işler üretmeye hazırım.",
+    "de": "Hallo, ich bin ภาณุ, der Hauptassistent von PANUPHAN AI — bereit, Großes für Sie zu schaffen.",
+    "uk": "Вітаю, я ภาณุ — головний помічник PANUPHAN AI, готовий створити для вас щось велике.",
+    "ca": "Hola, sóc en ภาณุ, l'assistent principal de PANUPHAN AI — a punt per construir alguna cosa gran per a tu.",
+    "id": "Halo, saya ภาณุ, asisten utama PANUPHAN AI — siap membangun hasil besar untuk Anda.",
+    "th": "สวัสดีครับ ผมภาณุ — พูดไม่เก่ง แต่โค้ดเขียนจบก่อนกาแฟหมดแก้ว"
   },
   "BOOT$TAGLINE": {
     "en": "Where big ideas become real work.",

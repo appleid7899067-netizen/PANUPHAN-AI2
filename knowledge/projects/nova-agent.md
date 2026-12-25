@@ -95,6 +95,41 @@ It holds **two** apps:
   (14 modules × 2,070 keys) and the "PANUPHAN AI2" rebrand are done, next is a device-picked
   background image and MCP features. Builds come from `android-check.yml` on push.
 
+## Cow pairing is `cowagent://pair`, not `cowagent://connect` (2026-12-25)
+
+The owner scanned the real QR from a hosted console (`pqc7ebng18.cowagent.app`, managed
+instance `ins-pqc7ebng18`) — the payload is:
+
+```
+cowagent://pair?v=1&c=<secret>&u=<url>[&u=<url>…]
+```
+
+So the earlier `cowagent://connect?host=…&key=…` shape was invented and never matched a real
+host. The host's own protocol (`channel/web/api/devices.py`, mobile client
+`mobile/src/api/pairing.ts`):
+
+1. `GET  {url}/.well-known/cowagent` → `{type:"instance", protocol:1, id, auth:{required, methods}}`
+2. `POST {url}/auth/pair` with `{code, device:{name, platform}}` → `{status:"success", token,
+   device, instance}` — the code is single-use, TTL 300 s, rate-limited (`reason:"locked"`).
+   The short code printed under the QR (`Q27K-CUEE`) redeems the same way as the secret.
+3. The device token (`cowd.…`) is read from `Authorization: Bearer …` (or `?token=`), never
+   `X-Session-API-Key`.
+
+Implemented in `src/api/backend-registry/cow-endpoint.ts` (`parsePairLink`, `discoverCowInstance`,
+`pairCowTarget`, `cowBackendFromPairing`, `authScheme: "bearer"` on `Backend`), tests in
+`cow-endpoint.test.ts` (40 pass with vitest — the sandbox now has 8 GB, so vitest/tsc run).
+Verified in the browser against a mock console and against the real host: the screenshot's
+QR decodes, discovers the instance, and the host answers `invalid_code` once the 5-minute
+code has expired.
+
+**Still open (the real blocker):** a Cow console is *not* an agent-server. The web client's
+whole data layer calls `/server_info`, `/api/settings`, `/api/conversations…` — the console
+answers 404/401 for all of them (it speaks `/message`, `/poll`, `/stream`). So pairing works
+and the backend is stored with its token, but the app then shows the backend as Disconnected
+and lands on the recovery screen. To actually chat with a Cow console the web app needs a Cow
+console client (port `mobile/src/api/cowApi.ts` + a conversation adapter), or it must point at
+a host that also runs `openhands-agent-server`.
+
 ## See also
 
 - [[thin-client-apk-size]] — why "bundle the agent in the APK" is the wrong move

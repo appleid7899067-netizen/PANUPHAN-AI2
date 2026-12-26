@@ -21,18 +21,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Chaquopy builds the kernel's packages with a host Python of the same major.minor.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -59,7 +59,7 @@ jobs:
         working-directory: mobile/android
         run: python verify-apk.py app/build/outputs/apk/release/app-release.apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: panuphan-ai-arm64-apk
           path: mobile/android/app/build/outputs/apk/release/app-release.apk

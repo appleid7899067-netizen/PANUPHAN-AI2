@@ -42,19 +42,19 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Python 3.8 is the last CPython that supports Windows 7. A backend built
       # with it (via PyInstaller) still runs on Win7 even though the CI host is
       # Server 2022 — PyInstaller's bootloader targets the interpreter's minimum
       # OS, not the build machine's.
       - name: Set up Python 3.8
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.8"
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "20"
 
@@ -167,7 +167,7 @@ jobs:
       # D1 (same as the main pipeline), so it isn't needed here.
       - name: Upload installer artifact
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cowagent-win7-x64
           path: |
@@ -191,7 +191,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Guard on Cloudflare secrets
         id: guard
@@ -207,7 +207,7 @@ jobs:
 
       - name: Download build artifact
         if: steps.guard.outputs.enabled == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cowagent-win7-x64
           path: dist

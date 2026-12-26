@@ -103,13 +103,13 @@ jobs:
       # defaults to the ref this run was dispatched on, so the branch picker in
       # the Actions UI selects the core revision — no separate input needed.
       - name: Checkout core
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # A deploy key rather than a PAT: it grants read on this one repo only
       # and doesn't expire out from under the release. Swap ssh-key for
       # `token: ${{ secrets.<PAT> }}` if you'd rather use a token.
       - name: Checkout overlay
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ env.OVERLAY_REPO }}
           ref: ${{ inputs.overlay_ref }}
@@ -134,12 +134,12 @@ jobs:
           fi
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "20"
 
@@ -331,7 +331,7 @@ jobs:
       # The build is finished by now, so switching the PATH here is harmless.
       - name: Set up Node 22 for wrangler
         if: inputs.upload
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -364,7 +364,7 @@ jobs:
       # account's storage quota, and a full matrix run is ~1.9GB.
       - name: Upload installer artifacts (opt-in)
         if: always() && inputs.keep_installer_artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: overlay-${{ matrix.name }}
           path: |
@@ -386,7 +386,7 @@ jobs:
       # Only the overlay is needed here — fetch-feed.mjs and upload-r2.mjs live
       # in it, and neither reads the core tree.
       - name: Checkout overlay
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: ${{ env.OVERLAY_REPO }}
           ref: ${{ inputs.overlay_ref }}

@@ -52,21 +52,21 @@ jobs:
           fi
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Chaquopy builds the kernel's packages with a host Python of the same major.minor.
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -99,7 +99,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/android-out/CowAgent-${VER}.apk"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cowagent-android
           path: android-out/*.apk
@@ -114,7 +114,7 @@ jobs:
     if: github.event.inputs.publish_r2 == 'true'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Guard on Cloudflare secrets
         env:
@@ -126,7 +126,7 @@ jobs:
           fi
 
       - name: Download the APK
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: cowagent-android
           path: dist

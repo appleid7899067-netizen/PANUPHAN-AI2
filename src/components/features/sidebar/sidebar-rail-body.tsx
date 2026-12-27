@@ -349,6 +349,41 @@ export function SidebarRailBody({
     />
   ));
 
+  // Expanded-sidebar Settings entry, pinned in the footer above the
+  // backend selector. The collapsed rail has its icon-only variant below,
+  // but the expanded rail previously offered no visible way into Settings
+  // (only Models, which lands mid-settings) — and simple mode also
+  // disables the command menu, so the gear row must always be here.
+  const settingsLink =
+    isCloudBackend && cloudSettingsUrl ? (
+      <a
+        href={cloudSettingsUrl}
+        target={isLockedToCloud ? undefined : "_blank"}
+        rel={isLockedToCloud ? undefined : "noopener noreferrer"}
+        data-testid="sidebar-settings-link"
+        aria-label={t(I18nKey.SIDEBAR$SETTINGS)}
+        className={cn(
+          sidebarNavRowClassName({ collapsed: false }),
+          SIDEBAR_ROW_INTERACTIVE_CLASS.idle,
+        )}
+      >
+        <span className={SIDEBAR_ICON_SLOT_CLASS}>
+          <Settings width={ICON_SIZE} height={ICON_SIZE} />
+        </span>
+        <span className={sidebarNavLabelClassName(false)}>
+          {t(I18nKey.SIDEBAR$SETTINGS)}
+        </span>
+      </a>
+    ) : (
+      <SidebarNavLink
+        to="/settings"
+        label={t(I18nKey.SIDEBAR$SETTINGS)}
+        testId="sidebar-settings-link"
+        collapsed={false}
+        icon={<Settings width={ICON_SIZE} height={ICON_SIZE} />}
+      />
+    );
+
   const moreLabel = t(I18nKey.CONVERSATION_PANEL$MORE);
   const moreToggleButton = (
     <button
@@ -659,6 +694,7 @@ export function SidebarRailBody({
             )}
           >
             {!isSimpleMode && <AgentCanvasVersionTile hideWhenUpToDate />}
+            {settingsLink}
             <BackendSelector
               sidebarCollapsed={collapsed}
               openUpward

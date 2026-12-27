@@ -50,6 +50,11 @@ export const useConversationMetrics = (
     gcTime: 1000 * 60 * 5,
     refetchInterval: 1000 * 30,
     retry: false,
+    // Background poll for a meter, not a user action: a failed poll keeps
+    // the last metrics on screen and the next interval recovers on its own.
+    // Without this, one tunnel blip every ~30s pops a "Disconnected" toast
+    // over an otherwise healthy chat.
+    meta: { disableToast: true },
   });
 
   return {

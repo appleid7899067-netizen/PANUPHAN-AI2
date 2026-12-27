@@ -12,6 +12,8 @@ import {
   setRegisteredBackends,
 } from "#/api/backend-registry/active-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { createAgentServerQueryClient } from "#/query-client-config";
+import * as ToastHandlers from "#/utils/custom-toast-handlers";
 
 const runtimeInfo = {
   id: "conv-abc",
@@ -160,6 +162,43 @@ describe("useConversationMetrics", () => {
       "http://localhost:8888/api/conversations/conv-abc",
       null,
     );
+  });
+
+  it("does not toast when a background metrics poll fails", async () => {
+    // The metrics query polls every 30s behind the context meter. A tunnel
+    // blip mid-chat must not pop a global "Disconnected" toast — the hook's
+    // meta disables the QueryCache toast and the next poll self-heals.
+    const toastSpy = vi.spyOn(ToastHandlers, "displayErrorToast");
+    vi.spyOn(
+      AgentServerConversationService,
+      "getRuntimeConversation",
+    ).mockRejectedValue(
+      new Error("Request failed: Failed to fetch", {
+        cause: new TypeError("Failed to fetch"),
+      }),
+    );
+
+    const client = createAgentServerQueryClient();
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+
+    const { result } = renderHook(
+      () =>
+        useConversationMetrics(
+          "conv-abc",
+          "http://localhost:8888/api/conversations/conv-abc",
+          null,
+          true,
+        ),
+      { wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.error).toBeTruthy();
+    });
+    expect(toastSpy).not.toHaveBeenCalled();
+    client.clear();
   });
 
   it("preserves an active LLM's per_turn_token when combined with a dormant condenser entry", async () => {

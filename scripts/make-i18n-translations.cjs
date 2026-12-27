@@ -60,9 +60,8 @@ const transKeyDeclareFilePath = path.join(
 );
 writeFileIfChanged(
   transKeyDeclareFilePath,
-  `
-    // this file generate by script, don't modify it manually!!!
-    export enum I18nKey {
-    ${transKeys.map((key) => `  ${key} = "${key}",`).join("\n")}
-    }`.trim() + "\n",
+  `// this file generate by script, don't modify it manually!!!
+export enum I18nKey {
+${transKeys.map((key) => `  ${key} = "${key}",`).join("\n")}
+}` + "\n",
 );

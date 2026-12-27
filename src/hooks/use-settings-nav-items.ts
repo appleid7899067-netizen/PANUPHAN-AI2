@@ -1,5 +1,6 @@
 import { useConfig } from "#/hooks/query/use-config";
 import {
+  ESSENTIAL_SETTINGS_PATHS,
   LOCKED_CLOUD_SETTINGS_NAV_PATH,
   OSS_NAV_ITEMS,
   SettingsNavItem,
@@ -9,6 +10,7 @@ import { isSettingsPageHidden } from "#/utils/settings-utils";
 import { I18nKey } from "#/i18n/declaration";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { getLockedCloudHost } from "#/api/agent-server-config";
+import { useSimpleMode } from "#/hooks/use-simple-mode";
 
 export type SettingsNavRenderedItem =
   | {
@@ -33,6 +35,7 @@ export function useSettingsNavItems(): SettingsNavRenderedItem[] {
   // Locked-to-Cloud (SaaS / self-hosted OHE) lists only the Application page;
   // the OHE settings shell behind "All Cloud Settings" owns the rest (OHE-3168).
   const isLockedToCloud = getLockedCloudHost() !== null;
+  const isSimpleMode = useSimpleMode();
 
   const visibleItems = OSS_NAV_ITEMS.filter(
     (item) =>
@@ -40,7 +43,8 @@ export function useSettingsNavItems(): SettingsNavRenderedItem[] {
       (!isLockedToCloud || item.to === LOCKED_CLOUD_SETTINGS_NAV_PATH) &&
       (backend.kind === "cloud" ||
         !PROFILE_OWNED_SETTINGS_PATHS.has(item.to)) &&
-      (backend.kind === "local" || !LOCAL_ONLY_SETTINGS_PATHS.has(item.to)),
+      (backend.kind === "local" || !LOCAL_ONLY_SETTINGS_PATHS.has(item.to)) &&
+      (!isSimpleMode || ESSENTIAL_SETTINGS_PATHS.has(item.to)),
   );
   let currentGroup: I18nKey | null = null;
 

@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Cpu,
+  Ellipsis,
   Factory,
   LayoutDashboard,
   Plus,
@@ -38,11 +39,13 @@ import { SidebarOnboardingChecklist } from "./sidebar-onboarding-checklist";
 import AutomationsIcon from "#/icons/automations.svg?react";
 import RobotIcon from "#/icons/u-robot.svg?react";
 import { useUnifiedAgentProfilesAvailability } from "#/hooks/use-agent-profile-availability";
+import { useSimpleMode } from "#/hooks/use-simple-mode";
 import {
   SIDEBAR_COLLAPSE_TOGGLE_OVERLAY_CLASS,
   SIDEBAR_COLLAPSED_LOGO_WRAPPER_CLASS,
   SIDEBAR_ICON_BUTTON_CLASS,
   SIDEBAR_ICON_SLOT_CLASS,
+  SIDEBAR_ROW_INTERACTIVE_CLASS,
   sidebarHeaderRowClassName,
   sidebarNavLabelClassName,
   sidebarNavListClassName,
@@ -142,6 +145,30 @@ export function SidebarRailBody({
   const backendCloseTimerRef = collapsedBackendCloseTimer;
   const { isPinnedRoute, togglePinnedRoute } = usePinnedHomeRoute();
   const [backendMenuOpen, setBackendMenuOpen] = React.useState(false);
+  const isSimpleMode = useSimpleMode();
+  // Simple mode folds the advanced rail entries (dashboard, agents,
+  // customize, skills, tools, factories, canvas extensions) behind one
+  // "More" expander; every route stays reachable. Start expanded when the
+  // user lands directly on an advanced page so the rail shows where they are.
+  const [showAdvanced, setShowAdvanced] = React.useState(() => {
+    const advancedPaths = [
+      "/dashboard",
+      "/agents",
+      CUSTOMIZE_PATH,
+      "/skills",
+      "/tools",
+      FACTORIES_PATH,
+    ];
+    return (
+      advancedPaths.some(
+        (path) => currentPath === path || currentPath.startsWith(`${path}/`),
+      ) ||
+      canvasExtensionPages.some(
+        (page) =>
+          currentPath === page.href || currentPath.startsWith(`${page.href}/`),
+      )
+    );
+  });
   const { isSupported: isFactoriesSupported } = useFactoriesSupported();
   // Setup and detail pages opened from a factory keep Factories selected.
   const inFactoryFlow = useFactoryContext() !== null && isFactoriesSupported;
@@ -171,6 +198,193 @@ export function SidebarRailBody({
   // the cloud host itself, so cloud settings open in this tab and Back
   // returns here (OHE-3242). Standalone / Electron keep the new tab.
   const isLockedToCloud = getLockedCloudHost() !== null;
+
+  // Rail entries as fragments so simple mode can regroup them
+  // (essentials first, the rest behind the "More" expander)
+  // without changing the full-mode order.
+  const dashboardLink = (
+    <SidebarNavLink
+      to="/dashboard"
+      label={t(I18nKey.NAV$DASHBOARD)}
+      testId="sidebar-dashboard-link"
+      collapsed={collapsed}
+      icon={<LayoutDashboard width={ICON_SIZE} height={ICON_SIZE} />}
+      pinAction={buildPinAction(
+        "/dashboard",
+        "sidebar-pin-home-toggle-dashboard",
+      )}
+    />
+  );
+  const newChatLink = (
+    <SidebarNavLink
+      to="/conversations"
+      end
+      label={t(I18nKey.SIDEBAR$NEW_CHAT)}
+      testId="sidebar-conversations-link"
+      collapsed={collapsed}
+      icon={<Plus width={ICON_SIZE} height={ICON_SIZE} />}
+    />
+  );
+  const customizeLink = (
+    <SidebarNavLink
+      to={CUSTOMIZE_PATH}
+      label={t(I18nKey.NAV$CUSTOMIZE)}
+      testId="sidebar-skills-link"
+      collapsed={collapsed}
+      forceActive={isExtensionsActive}
+      pinAction={buildPinAction(
+        CUSTOMIZE_PATH,
+        "sidebar-pin-home-toggle-customize",
+      )}
+      icon={
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width={ICON_SIZE}
+          height={ICON_SIZE}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z" />
+          <path d="m7 16.5-4.74-2.85" />
+          <path d="m7 16.5 5-3" />
+          <path d="M7 16.5v5.17" />
+          <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z" />
+          <path d="m17 16.5-5-3" />
+          <path d="m17 16.5 4.74-2.85" />
+          <path d="m17 16.5v5.17" />
+          <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z" />
+          <path d="M12 8 7.26 5.15" />
+          <path d="m12 8 4.74-2.85" />
+          <path d="M12 13.5V8" />
+        </svg>
+      }
+    />
+  );
+  const modelsLink = (
+    <SidebarNavLink
+      to="/settings/llm"
+      label={t(I18nKey.NAV$MODELS)}
+      testId="sidebar-models-link"
+      collapsed={collapsed}
+      icon={<Cpu width={ICON_SIZE} height={ICON_SIZE} />}
+      pinAction={buildPinAction(
+        "/settings/llm",
+        "sidebar-pin-home-toggle-models",
+      )}
+    />
+  );
+  const skillsLink = (
+    <SidebarNavLink
+      to="/skills"
+      label={t(I18nKey.NAV$SKILLS)}
+      testId="sidebar-skills-nav-link"
+      collapsed={collapsed}
+      icon={<Sparkles width={ICON_SIZE} height={ICON_SIZE} />}
+      pinAction={buildPinAction("/skills", "sidebar-pin-home-toggle-skills")}
+    />
+  );
+  const toolsLink = (
+    <SidebarNavLink
+      to="/tools"
+      label={t(I18nKey.NAV$TOOLS)}
+      testId="sidebar-tools-link"
+      collapsed={collapsed}
+      icon={<Wrench width={ICON_SIZE} height={ICON_SIZE} />}
+      pinAction={buildPinAction("/tools", "sidebar-pin-home-toggle-tools")}
+    />
+  );
+  const agentsLink = agentProfilesAvailable ? (
+    <SidebarNavLink
+      to="/agents"
+      label={t(I18nKey.SIDEBAR$AGENTS)}
+      testId="sidebar-agents-link"
+      collapsed={collapsed}
+      icon={<RobotIcon width={ICON_SIZE} height={ICON_SIZE} />}
+      pinAction={buildPinAction("/agents", "sidebar-pin-home-toggle-agents")}
+    />
+  ) : null;
+  /* The interface manifest owns this entry's label, so an absent
+     manifest leaves the rail without it rather than with host copy. */
+  const automationsLink = hasAutomationInterface() ? (
+    <SidebarNavLink
+      to={automationListPath()}
+      label={getInterfaceCopy().sidebarLabel}
+      testId="sidebar-automations-link"
+      collapsed={collapsed}
+      forceInactive={inFactoryFlow}
+      icon={<AutomationsIcon width={ICON_SIZE} height={ICON_SIZE} />}
+      pinAction={buildPinAction(
+        automationListPath(),
+        "sidebar-pin-home-toggle-automations",
+      )}
+    />
+  ) : null;
+  const projectsNavItem = projectsEnabled ? (
+    <SidebarProjectsNavItem collapsed={collapsed} />
+  ) : null;
+  const factoriesLink =
+    hasAutomationInterface() && isFactoriesSupported ? (
+      <SidebarNavLink
+        to={FACTORIES_PATH}
+        label={t(I18nKey.FACTORIES$NAV_LABEL)}
+        testId="sidebar-factories-link"
+        collapsed={collapsed}
+        forceActive={inFactoryFlow}
+        icon={<Factory width={ICON_SIZE} height={ICON_SIZE} />}
+      />
+    ) : null;
+  const extensionLinks = canvasExtensionPages.map((page) => (
+    <SidebarNavLink
+      key={`${page.extension.name}:${page.contribution.id}`}
+      to={page.href}
+      label={page.contribution.nav_label || page.contribution.title}
+      testId={`sidebar-canvas-extension-${page.extension.name}-${page.contribution.id}`}
+      collapsed={collapsed}
+      icon={<CanvasExtensionIcon extension={page.extension} size={ICON_SIZE} />}
+    />
+  ));
+
+  const moreLabel = t(I18nKey.CONVERSATION_PANEL$MORE);
+  const moreToggleButton = (
+    <button
+      type="button"
+      data-testid="sidebar-more-toggle"
+      aria-expanded={showAdvanced}
+      aria-label={moreLabel}
+      onClick={() => setShowAdvanced((value) => !value)}
+      className={cn(
+        sidebarNavRowClassName({ collapsed }),
+        !collapsed && SIDEBAR_ROW_INTERACTIVE_CLASS.idle,
+      )}
+    >
+      {collapsed ? (
+        <SidebarCollapsedIconSlot active={showAdvanced}>
+          <Ellipsis width={ICON_SIZE} height={ICON_SIZE} />
+        </SidebarCollapsedIconSlot>
+      ) : (
+        <span className={SIDEBAR_ICON_SLOT_CLASS}>
+          <ChevronRight
+            width={ICON_SIZE}
+            height={ICON_SIZE}
+            className={cn("transition-transform", showAdvanced && "rotate-90")}
+          />
+        </span>
+      )}
+      <span className={sidebarNavLabelClassName(collapsed)}>{moreLabel}</span>
+    </button>
+  );
+  const moreToggle = collapsed ? (
+    <StyledTooltip content={moreLabel} placement="right">
+      {moreToggleButton}
+    </StyledTooltip>
+  ) : (
+    moreToggleButton
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -267,154 +481,41 @@ export function SidebarRailBody({
           />
         ) : (
           <>
-            <CommandMenuTrigger collapsed={collapsed} />
-            <SidebarNavLink
-              to="/dashboard"
-              label={t(I18nKey.NAV$DASHBOARD)}
-              testId="sidebar-dashboard-link"
-              collapsed={collapsed}
-              icon={<LayoutDashboard width={ICON_SIZE} height={ICON_SIZE} />}
-              pinAction={buildPinAction(
-                "/dashboard",
-                "sidebar-pin-home-toggle-dashboard",
-              )}
-            />
-            <SidebarNavLink
-              to="/conversations"
-              end
-              label={t(I18nKey.SIDEBAR$NEW_CHAT)}
-              testId="sidebar-conversations-link"
-              collapsed={collapsed}
-              icon={<Plus width={ICON_SIZE} height={ICON_SIZE} />}
-            />
-            {agentProfilesAvailable ? (
-              <SidebarNavLink
-                to="/agents"
-                label={t(I18nKey.SIDEBAR$AGENTS)}
-                testId="sidebar-agents-link"
-                collapsed={collapsed}
-                icon={<RobotIcon width={ICON_SIZE} height={ICON_SIZE} />}
-                pinAction={buildPinAction(
-                  "/agents",
-                  "sidebar-pin-home-toggle-agents",
-                )}
-              />
-            ) : null}
-            <SidebarNavLink
-              to={CUSTOMIZE_PATH}
-              label={t(I18nKey.NAV$CUSTOMIZE)}
-              testId="sidebar-skills-link"
-              collapsed={collapsed}
-              forceActive={isExtensionsActive}
-              pinAction={buildPinAction(
-                CUSTOMIZE_PATH,
-                "sidebar-pin-home-toggle-customize",
-              )}
-              icon={
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width={ICON_SIZE}
-                  height={ICON_SIZE}
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3-4.03 2.42Z" />
-                  <path d="m7 16.5-4.74-2.85" />
-                  <path d="m7 16.5 5-3" />
-                  <path d="M7 16.5v5.17" />
-                  <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5l-5 3Z" />
-                  <path d="m17 16.5-5-3" />
-                  <path d="m17 16.5 4.74-2.85" />
-                  <path d="m17 16.5v5.17" />
-                  <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0l-3 1.8Z" />
-                  <path d="M12 8 7.26 5.15" />
-                  <path d="m12 8 4.74-2.85" />
-                  <path d="M12 13.5V8" />
-                </svg>
-              }
-            />
-            <SidebarNavLink
-              to="/settings/llm"
-              label={t(I18nKey.NAV$MODELS)}
-              testId="sidebar-models-link"
-              collapsed={collapsed}
-              icon={<Cpu width={ICON_SIZE} height={ICON_SIZE} />}
-              pinAction={buildPinAction(
-                "/settings/llm",
-                "sidebar-pin-home-toggle-models",
-              )}
-            />
-            <SidebarNavLink
-              to="/skills"
-              label={t(I18nKey.NAV$SKILLS)}
-              testId="sidebar-skills-nav-link"
-              collapsed={collapsed}
-              icon={<Sparkles width={ICON_SIZE} height={ICON_SIZE} />}
-              pinAction={buildPinAction(
-                "/skills",
-                "sidebar-pin-home-toggle-skills",
-              )}
-            />
-            <SidebarNavLink
-              to="/tools"
-              label={t(I18nKey.NAV$TOOLS)}
-              testId="sidebar-tools-link"
-              collapsed={collapsed}
-              icon={<Wrench width={ICON_SIZE} height={ICON_SIZE} />}
-              pinAction={buildPinAction(
-                "/tools",
-                "sidebar-pin-home-toggle-tools",
-              )}
-            />
-            {/* The interface manifest owns this entry's label, so an absent
-              manifest leaves the rail without it rather than with host copy. */}
-            {hasAutomationInterface() && (
-              <SidebarNavLink
-                to={automationListPath()}
-                label={getInterfaceCopy().sidebarLabel}
-                testId="sidebar-automations-link"
-                collapsed={collapsed}
-                forceInactive={inFactoryFlow}
-                icon={<AutomationsIcon width={ICON_SIZE} height={ICON_SIZE} />}
-                pinAction={buildPinAction(
-                  automationListPath(),
-                  "sidebar-pin-home-toggle-automations",
-                )}
-              />
+            {isSimpleMode ? (
+              <>
+                {newChatLink}
+                {modelsLink}
+                {automationsLink}
+                {projectsNavItem}
+                {moreToggle}
+                {showAdvanced ? (
+                  <>
+                    {dashboardLink}
+                    {agentsLink}
+                    {customizeLink}
+                    {skillsLink}
+                    {toolsLink}
+                    {factoriesLink}
+                    {extensionLinks}
+                  </>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <CommandMenuTrigger collapsed={collapsed} />
+                {dashboardLink}
+                {newChatLink}
+                {agentsLink}
+                {customizeLink}
+                {modelsLink}
+                {skillsLink}
+                {toolsLink}
+                {automationsLink}
+                {projectsNavItem}
+                {factoriesLink}
+                {extensionLinks}
+              </>
             )}
-            {projectsEnabled && (
-              <SidebarProjectsNavItem collapsed={collapsed} />
-            )}
-            {hasAutomationInterface() && isFactoriesSupported && (
-              <SidebarNavLink
-                to={FACTORIES_PATH}
-                label={t(I18nKey.FACTORIES$NAV_LABEL)}
-                testId="sidebar-factories-link"
-                collapsed={collapsed}
-                forceActive={inFactoryFlow}
-                icon={<Factory width={ICON_SIZE} height={ICON_SIZE} />}
-              />
-            )}
-            {canvasExtensionPages.map((page) => (
-              <SidebarNavLink
-                key={`${page.extension.name}:${page.contribution.id}`}
-                to={page.href}
-                label={page.contribution.nav_label || page.contribution.title}
-                testId={`sidebar-canvas-extension-${page.extension.name}-${page.contribution.id}`}
-                collapsed={collapsed}
-                icon={
-                  <CanvasExtensionIcon
-                    extension={page.extension}
-                    size={ICON_SIZE}
-                  />
-                }
-              />
-            ))}
           </>
         )}
       </nav>
@@ -537,23 +638,27 @@ export function SidebarRailBody({
 
       {!collapsed ? (
         <>
-          {/* Keep the card's space while the backend menu covers it, so the
+          {!isSimpleMode && (
+            <>
+              {/* Keep the card's space while the backend menu covers it, so the
               list above doesn't jump when the menu opens on hover. */}
-          <div
-            className={cn(
-              "mb-2 shrink-0 pr-2.5",
-              backendMenuOpen && "invisible",
-            )}
-          >
-            <SidebarOnboardingChecklist collapsed={collapsed} />
-          </div>
+              <div
+                className={cn(
+                  "mb-2 shrink-0 pr-2.5",
+                  backendMenuOpen && "invisible",
+                )}
+              >
+                <SidebarOnboardingChecklist collapsed={collapsed} />
+              </div>
+            </>
+          )}
           <div
             className={cn(
               "flex flex-col items-stretch max-w-none box-border shrink-0 gap-2",
               "-ml-2.5 sidebar-section-bleed-width border-t border-border pt-2 px-2.5",
             )}
           >
-            <AgentCanvasVersionTile hideWhenUpToDate />
+            {!isSimpleMode && <AgentCanvasVersionTile hideWhenUpToDate />}
             <BackendSelector
               sidebarCollapsed={collapsed}
               openUpward

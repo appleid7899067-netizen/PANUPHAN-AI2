@@ -56751,5 +56751,9 @@
     "tr": "vercel.com/account/tokens",
     "uk": "vercel.com/account/tokens",
     "id": "vercel.com/account/tokens"
+  },
+  "SETTINGS$SIMPLE_MODE": {
+    "en": "Simple mode (only the essentials)",
+    "th": "โหมดง่าย (เฉพาะสิ่งจำเป็น)"
   }
 }

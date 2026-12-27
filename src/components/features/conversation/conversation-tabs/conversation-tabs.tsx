@@ -37,6 +37,20 @@ import { useAgentState, usePlanningAgentState } from "#/hooks/use-agent-state";
 import { AgentState } from "#/types/agent-state";
 import { Typography } from "#/ui/typography";
 import { mobileTopBarIconClassName } from "#/utils/mobile-top-bar-icon-button-classes";
+import { useSimpleMode } from "#/hooks/use-simple-mode";
+
+/**
+ * Tabs simple mode folds into the ⋯ menu; the strip keeps only files,
+ * terminal and browser. Folded tabs stay openable from the menu, and the
+ * active one still shows inline so the strip matches the open panel.
+ */
+const SIMPLE_MODE_HIDDEN_TABS: ReadonlySet<string> = new Set([
+  "commits",
+  "planner",
+  "tasklist",
+  "usage",
+  "project",
+]);
 
 export function ConversationTabs({
   variant = "default",
@@ -61,6 +75,7 @@ export function ConversationTabs({
   const { handleBuildPlanClick } = useHandleBuildPlanClick();
   const { curAgentState } = useAgentState();
   const { isPlanningAgentRunning } = usePlanningAgentState();
+  const isSimpleMode = useSimpleMode();
 
   const {
     selectTab,
@@ -188,6 +203,13 @@ export function ConversationTabs({
   // user has that tab selected — then it appears while active so the bar
   // matches the open panel.
   const visibleTabs = tabs.filter((tab) => {
+    if (
+      isSimpleMode &&
+      SIMPLE_MODE_HIDDEN_TABS.has(tab.tabValue) &&
+      selectedTab !== tab.tabValue
+    ) {
+      return false;
+    }
     if (!persistedState.unpinnedTabs.includes(tab.tabValue)) return true;
     return selectedTab === tab.tabValue;
   });

@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { NovaMarkButton } from "#/components/shared/buttons/nova-mark-button";
 import { NavigationLink } from "#/components/shared/navigation-link";
-import { getLockedCloudHost } from "#/api/agent-server-config";
 import {
   automationListPath,
   getInterfaceCopy,
@@ -105,8 +104,6 @@ export function SidebarRailBody({
   showCollapsedExpandButton,
   isExtensionsActive,
   currentPath,
-  activeBackend,
-  activeOrgId,
   activeBackendHealth,
   collapsedBackendPopoverOpen,
   setCollapsedBackendPopoverOpen,
@@ -185,19 +182,11 @@ export function SidebarRailBody({
     };
   };
 
-  const isCloudBackend = activeBackend.kind === "cloud";
-  // `org` is consumed by the cloud settings loader so the page opens on the
-  // org that is active here instead of the cloud's last-used org.
-  const cloudSettingsOrgQuery = activeOrgId
-    ? `?org=${encodeURIComponent(activeOrgId)}`
-    : "";
-  const cloudSettingsUrl = isCloudBackend
-    ? `${activeBackend.host.replace(/\/+$/, "")}/settings${cloudSettingsOrgQuery}`
-    : null;
-  // Locked-to-Cloud (SaaS / self-hosted OHE) serves the canvas at /canvas on
-  // the cloud host itself, so cloud settings open in this tab and Back
-  // returns here (OHE-3242). Standalone / Electron keep the new tab.
-  const isLockedToCloud = getLockedCloudHost() !== null;
+  // PANUPHAN AI: the sidebar Settings entry always opens this app's own
+  // /settings page, for cloud and local backends alike. Opening the cloud
+  // host's /settings here bounced users out of the deployed site to
+  // app.all-hands.dev; cloud-host-only pages (org/billing) remain reachable
+  // via the explicit "All Cloud Settings" link inside Settings itself.
 
   // Rail entries as fragments so simple mode can regroup them
   // (essentials first, the rest behind the "More" expander)
@@ -354,35 +343,15 @@ export function SidebarRailBody({
   // but the expanded rail previously offered no visible way into Settings
   // (only Models, which lands mid-settings) — and simple mode also
   // disables the command menu, so the gear row must always be here.
-  const settingsLink =
-    isCloudBackend && cloudSettingsUrl ? (
-      <a
-        href={cloudSettingsUrl}
-        target={isLockedToCloud ? undefined : "_blank"}
-        rel={isLockedToCloud ? undefined : "noopener noreferrer"}
-        data-testid="sidebar-settings-link"
-        aria-label={t(I18nKey.SIDEBAR$SETTINGS)}
-        className={cn(
-          sidebarNavRowClassName({ collapsed: false }),
-          SIDEBAR_ROW_INTERACTIVE_CLASS.idle,
-        )}
-      >
-        <span className={SIDEBAR_ICON_SLOT_CLASS}>
-          <Settings width={ICON_SIZE} height={ICON_SIZE} />
-        </span>
-        <span className={sidebarNavLabelClassName(false)}>
-          {t(I18nKey.SIDEBAR$SETTINGS)}
-        </span>
-      </a>
-    ) : (
-      <SidebarNavLink
-        to="/settings"
-        label={t(I18nKey.SIDEBAR$SETTINGS)}
-        testId="sidebar-settings-link"
-        collapsed={false}
-        icon={<Settings width={ICON_SIZE} height={ICON_SIZE} />}
-      />
-    );
+  const settingsLink = (
+    <SidebarNavLink
+      to="/settings"
+      label={t(I18nKey.SIDEBAR$SETTINGS)}
+      testId="sidebar-settings-link"
+      collapsed={false}
+      icon={<Settings width={ICON_SIZE} height={ICON_SIZE} />}
+    />
+  );
 
   const moreLabel = t(I18nKey.CONVERSATION_PANEL$MORE);
   const moreToggleButton = (
@@ -572,39 +541,21 @@ export function SidebarRailBody({
             content={t(I18nKey.SIDEBAR$SETTINGS)}
             placement="right"
           >
-            {isCloudBackend && cloudSettingsUrl ? (
-              <a
-                href={cloudSettingsUrl}
-                target={isLockedToCloud ? undefined : "_blank"}
-                rel={isLockedToCloud ? undefined : "noopener noreferrer"}
-                data-testid="collapsed-settings-link"
-                aria-label={t(I18nKey.SIDEBAR$SETTINGS)}
-                className={sidebarNavRowClassName({ collapsed: true })}
+            <NavigationLink
+              to="/settings"
+              data-testid="collapsed-settings-link"
+              aria-label={t(I18nKey.SIDEBAR$SETTINGS)}
+              className={sidebarNavRowClassName({ collapsed: true })}
+            >
+              <SidebarCollapsedIconSlot
+                active={currentPath.startsWith("/settings")}
               >
-                <SidebarCollapsedIconSlot active={false}>
-                  <Settings width={ICON_SIZE} height={ICON_SIZE} />
-                </SidebarCollapsedIconSlot>
-                <span className={sidebarNavLabelClassName(true)}>
-                  {t(I18nKey.SIDEBAR$SETTINGS)}
-                </span>
-              </a>
-            ) : (
-              <NavigationLink
-                to="/settings"
-                data-testid="collapsed-settings-link"
-                aria-label={t(I18nKey.SIDEBAR$SETTINGS)}
-                className={sidebarNavRowClassName({ collapsed: true })}
-              >
-                <SidebarCollapsedIconSlot
-                  active={currentPath.startsWith("/settings")}
-                >
-                  <Settings width={ICON_SIZE} height={ICON_SIZE} />
-                </SidebarCollapsedIconSlot>
-                <span className={sidebarNavLabelClassName(true)}>
-                  {t(I18nKey.SIDEBAR$SETTINGS)}
-                </span>
-              </NavigationLink>
-            )}
+                <Settings width={ICON_SIZE} height={ICON_SIZE} />
+              </SidebarCollapsedIconSlot>
+              <span className={sidebarNavLabelClassName(true)}>
+                {t(I18nKey.SIDEBAR$SETTINGS)}
+              </span>
+            </NavigationLink>
           </StyledTooltip>
           <div
             className="relative"

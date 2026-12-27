@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
-
 @import "./themes/color-theme/definitions/paper/newsreader.css";
 
 :root {
@@ -44,6 +42,9 @@
   --cool-grey-925: #21252f;
   --cool-grey-950: #0b0e14; /* intentional override: preserves original app-shell depth */
   --cool-grey-975: #05070a;
+  /* Matches the poster's outer edge so the launch frame never flashes another
+     colour, regardless of the active colour theme. */
+  --poster-backdrop: #03060d;
   /* ─────────────────────────────────────────────────────────────────────── */
 }
 
@@ -197,7 +198,6 @@ html[data-nova-wallpaper] body[data-agent-server-ui] {
   background-size: var(--nova-wallpaper-size, cover);
   background-position: center;
   background-repeat: no-repeat;
-  background-attachment: fixed;
 }
 
 /* The embedded root paints an opaque --oh-color-base backdrop that would hide
@@ -210,17 +210,17 @@ html[data-nova-wallpaper] [data-agent-server-ui] [data-testid="root-layout"] {
   background-color: transparent;
 }
 
+/* Translucency without backdrop blur: the blur repainted the full-screen
+   artwork behind every panel and made scrolling feel heavy on weak GPUs. */
 html[data-nova-wallpaper] [data-agent-server-ui] aside[data-app-sidebar] {
-  background-color: color-mix(in srgb, var(--oh-color-base) 74%, transparent);
-  backdrop-filter: blur(16px);
+  background-color: color-mix(in srgb, var(--oh-color-base) 88%, transparent);
 }
 
 /* The chat and tool panels paint an opaque surface over the wallpaper, so they
    looked plain while the rest of the app showed the chosen background. Keep them
    translucent (like the sidebar) so both read as one surface. */
 html[data-nova-wallpaper] [data-agent-server-ui] [data-nova-panel] {
-  background-color: color-mix(in srgb, var(--oh-color-base) 76%, transparent);
-  backdrop-filter: blur(18px);
+  background-color: color-mix(in srgb, var(--oh-color-base) 86%, transparent);
 }
 
 /* ── novaagent streaming styles ───────────────────────────────────────── */
@@ -377,13 +377,12 @@ html[data-nova-streaming="glow"]
 :root {
   --oh-radius: 12px;
   --oh-field-radius: 10px;
-  --radius-composer: 18px;
+  --radius-composer: 26px;
   --nova-hairline: color-mix(in srgb, var(--oh-color-content) 9%, transparent);
 }
 
 [data-agent-server-ui] aside[data-app-sidebar] {
-  background-color: color-mix(in srgb, var(--oh-color-base) 84%, transparent);
-  backdrop-filter: blur(18px) saturate(140%);
+  background-color: color-mix(in srgb, var(--oh-color-base) 88%, transparent);
   border-right: 1px solid var(--nova-hairline);
 }
 
@@ -498,4 +497,265 @@ html[data-nova-streaming="glow"]
     #000 calc(100% - 64px),
     transparent 100%
   );
+}
+
+/* ── Grok-style chrome: one quiet black canvas, one loud composer ─────── */
+/* The home screen is a single column — identity, question, composer, chips.
+   Everything else is reachable from the sidebar, so the rail cards that used
+   to sit under the composer are hidden here while staying in the DOM for
+   Automations and their tests. */
+[data-agent-server-ui] [data-testid="home-screen"] [data-testid="recommended-automations-rail"],
+[data-agent-server-ui] [data-testid="home-screen"] [data-testid="running-automations-list"]:has([data-testid="running-automations-empty-hint"]),
+[data-agent-server-ui] [data-testid="sidebar-onboarding-checklist"],
+[data-agent-server-ui] [data-testid="agent-canvas-version-tile"] {
+  display: none;
+}
+
+/* The brand mark reads as white ink on the home hero, matching the
+   monochrome chrome around it. */
+[data-agent-server-ui] [data-testid="home-bot-identity"] svg {
+  filter: brightness(0) invert(1);
+}
+
+/* The composer is the signature element: a wide pill on pure black with a
+   hairline edge that lights up to white — no coloured glow, no shadow. */
+[data-agent-server-ui] .composer-surface {
+  background-color: color-mix(in srgb, #ffffff 5%, var(--oh-color-base));
+  border-color: color-mix(in srgb, #ffffff 10%, transparent);
+  box-shadow: none;
+
+  &:focus-within {
+    border-color: color-mix(in srgb, #ffffff 30%, transparent);
+    box-shadow: none;
+  }
+}
+
+/* The question is the loudest type on the page. */
+[data-agent-server-ui] [data-testid="home-screen"] h1.text-title {
+  font-size: clamp(1.75rem, 2.4vw, 2.5rem);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+/* A whisper of white behind the transcript keeps the black from going flat. */
+[data-agent-server-ui] [data-testid="chat-scroll-container"] {
+  background-image: radial-gradient(
+    120% 55% at 50% 0%,
+    color-mix(in srgb, #ffffff 4%, transparent),
+    transparent 70%
+  );
+}
+
+/* ── Settings: a quiet instrument panel ────────────────────────────────
+   The composer is the only loud object in the app; settings stay flat. A
+   text-only index on the left, hairline-separated sections on the right,
+   fields that read as dim ink until you touch them, and exactly two white
+   signals: the selected tab pill and the primary action. */
+[data-agent-server-ui] [data-settings-root] {
+  --settings-hairline: color-mix(in srgb, var(--oh-color-content) 8%, transparent);
+  --settings-field: color-mix(in srgb, var(--oh-color-content) 4%, transparent);
+  --settings-field-hover: color-mix(in srgb, var(--oh-color-content) 7%, transparent);
+  --settings-edge: color-mix(in srgb, var(--oh-color-content) 10%, transparent);
+  --settings-edge-strong: color-mix(in srgb, var(--oh-color-content) 44%, transparent);
+  --settings-ink-dim: color-mix(in srgb, var(--oh-color-content) 34%, transparent);
+}
+
+/* Rail — an index, not a menu: no icon column, type carries the hierarchy. */
+[data-agent-server-ui] [data-settings-root] [data-testid="settings-navbar-desktop"] > :first-child {
+  padding-inline: 0.625rem;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+[data-agent-server-ui] [data-settings-root] [data-testid="settings-search-input"] {
+  height: 2.25rem;
+  padding-inline: 2rem 0.75rem;
+  border: 1px solid var(--settings-edge);
+  border-radius: 10px;
+  background-color: var(--settings-field);
+  color: var(--oh-contrast);
+  font-size: 13px;
+}
+
+[data-agent-server-ui] [data-settings-root] [data-testid="settings-navbar-desktop"] a[data-testid^="sidebar-settings-"] {
+  gap: 0;
+  padding: 0.4375rem 0.625rem;
+  border-radius: 10px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--oh-text-secondary);
+}
+
+[data-agent-server-ui] [data-settings-root] [data-testid="settings-navbar-desktop"] a[data-testid^="sidebar-settings-"] > span:first-child {
+  display: none;
+}
+
+[data-agent-server-ui] [data-settings-root] [data-testid="settings-navbar-desktop"] a[data-testid^="sidebar-settings-"]:hover {
+  background-color: var(--settings-field-hover);
+  color: var(--oh-contrast);
+}
+
+[data-agent-server-ui] [data-settings-root] [data-testid="settings-navbar-desktop"] a[data-testid^="sidebar-settings-"][aria-current="page"] {
+  background-color: color-mix(in srgb, var(--oh-color-content) 10%, transparent);
+  color: var(--oh-contrast);
+  font-weight: 500;
+}
+
+[data-agent-server-ui] [data-settings-root] [data-testid="settings-navbar-desktop"] span.text-2xs {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--settings-ink-dim);
+}
+
+/* Pane — sections separated by hairlines, names set larger than labels. */
+[data-agent-server-ui] [data-settings-pane] [data-testid^="settings-section-"] {
+  border-bottom-color: var(--settings-hairline);
+}
+
+[data-agent-server-ui] [data-settings-pane] [data-testid^="settings-section-"] h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--oh-contrast);
+}
+
+[data-agent-server-ui] [data-settings-pane] [data-testid^="settings-section-"] p.text-tertiary-light {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--oh-muted);
+}
+
+[data-agent-server-ui] [data-settings-pane] [role="note"] {
+  border: 1px solid var(--settings-edge);
+  border-radius: 14px;
+  background-color: var(--settings-field);
+}
+
+[data-agent-server-ui] [data-settings-pane] h2 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--oh-contrast);
+}
+
+[data-agent-server-ui] [data-settings-pane] label > div > span.text-sm,
+[data-agent-server-ui] [data-settings-pane] fieldset > label.text-sm {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--oh-text-secondary);
+}
+
+/* Fields — dim ink until touched, then a bright hairline; no rings, no fills. */
+[data-agent-server-ui] [data-settings-pane] :is(
+    [data-slot="combo-box-input-group"],
+    input:not([data-slot]):not([type="checkbox"]):not([type="radio"]):not([type="search"]),
+    select
+  ) {
+  height: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--settings-edge);
+  border-radius: 12px;
+  background-color: var(--settings-field);
+  color: var(--oh-contrast);
+  font-size: 13px;
+  box-shadow: none;
+}
+
+[data-agent-server-ui] [data-settings-pane] textarea {
+  border: 1px solid var(--settings-edge);
+  border-radius: 12px;
+  background-color: var(--settings-field);
+  font-size: 13px;
+  box-shadow: none;
+}
+
+[data-agent-server-ui] [data-settings-pane] :is(
+    [data-slot="combo-box-input-group"],
+    input:not([data-slot]):not([type="checkbox"]):not([type="radio"]):not([type="search"]),
+    select,
+    textarea
+  ):hover {
+  background-color: var(--settings-field-hover);
+}
+
+[data-agent-server-ui] [data-settings-pane] :is(
+    [data-slot="combo-box-input-group"],
+    input:not([data-slot]):not([type="checkbox"]):not([type="radio"]):not([type="search"]),
+    select,
+    textarea
+  ):is(:focus, :focus-within) {
+  border-color: var(--settings-edge-strong);
+  box-shadow: none;
+  outline: none;
+}
+
+[data-agent-server-ui] [data-settings-pane] :is(input, textarea)::placeholder {
+  color: var(--oh-text-dim);
+}
+
+/* View tabs — a single white pill marks the current depth. */
+[data-agent-server-ui] [data-settings-pane] [role="tablist"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  width: fit-content;
+  padding: 3px;
+  border: 1px solid var(--settings-edge);
+  border-radius: 999px;
+  background-color: var(--settings-field);
+}
+
+[data-agent-server-ui] [data-settings-pane] [role="tablist"] > button[role="tab"] {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.3125rem 0.875rem;
+  background-color: transparent;
+  color: var(--oh-muted);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+[data-agent-server-ui] [data-settings-pane] [role="tablist"] > button[role="tab"]:hover {
+  color: var(--oh-contrast);
+}
+
+[data-agent-server-ui] [data-settings-pane] [role="tablist"] > button[role="tab"][aria-selected="true"] {
+  background-color: var(--oh-contrast);
+  color: var(--oh-color-base);
+  font-weight: 500;
+}
+
+/* Actions — one white pill for the primary, hairline for everything else. */
+[data-agent-server-ui] [data-settings-pane] button.bg-primary {
+  height: 2.5rem;
+  min-height: 2.5rem;
+  padding-inline: 1.25rem;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+[data-agent-server-ui] [data-settings-pane] button.bg-primary:disabled {
+  background-color: var(--settings-field);
+  color: var(--oh-text-dim);
+}
+
+[data-agent-server-ui] [data-settings-pane] button.border-border-input {
+  height: 2.5rem;
+  min-height: 2.5rem;
+  padding-inline: 1.125rem;
+  border-color: var(--settings-edge);
+  border-radius: 999px;
+  background-color: transparent;
+  font-size: 13px;
+}
+
+[data-agent-server-ui] [data-settings-pane] button.border-border-input:hover {
+  background-color: var(--settings-field);
 }

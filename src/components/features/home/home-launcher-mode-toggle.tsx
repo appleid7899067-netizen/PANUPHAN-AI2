@@ -138,7 +138,7 @@ export function HomeLauncherModeToggle({
           role="radiogroup"
           aria-label={t(I18nKey.HOME$MODE_TOGGLE_LABEL)}
           data-testid="home-launcher-mode-toggle"
-          className="inline-flex items-center rounded-full bg-surface-raised p-1 text-sm font-medium"
+          className="inline-flex items-center rounded-full border border-border bg-transparent p-1 text-sm font-medium"
         >
           {options.map((option) => {
             const isActive = option.value === mode;

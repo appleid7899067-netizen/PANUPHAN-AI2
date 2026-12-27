@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { useProviderModels } from "#/hooks/query/use-provider-models";
 import { cn } from "#/utils/utils";
-import { statusToneBannerClassName } from "#/utils/status-tone-classes";
 
 interface FreeModelQuickPickProps {
   currentModel?: string;
@@ -57,10 +56,10 @@ export function FreeModelQuickPick({
   return (
     <div className="flex flex-col gap-2" data-testid="free-model-quick-pick">
       <div className="flex flex-wrap items-baseline gap-2">
-        <span className="text-sm font-medium">
+        <span className="text-xs-plus font-medium text-text-secondary">
           {t(I18nKey.SETTINGS$LLM_FREE_QUICK_PICK_LABEL)}
         </span>
-        <span className="text-xs text-foreground/60">
+        <span className="text-xs text-muted">
           {t(I18nKey.SETTINGS$LLM_FREE_QUICK_PICK_HINT)}
         </span>
       </div>
@@ -77,10 +76,10 @@ export function FreeModelQuickPick({
               data-testid={`free-model-chip-${model.name}`}
               onClick={() => onSelect(id)}
               className={cn(
-                "rounded-full border px-3 py-1.5 text-xs transition-colors",
+                "rounded-full border px-3.5 py-1.5 text-xs transition-colors",
                 isActive
-                  ? statusToneBannerClassName.warning
-                  : "border-border text-foreground/80 hover:border-foreground/40 hover:text-foreground",
+                  ? "border-transparent bg-contrast text-contrast-foreground"
+                  : "border-border text-text-secondary hover:border-foreground/30 hover:text-contrast",
                 isDisabled && "cursor-not-allowed opacity-50",
               )}
             >

@@ -1,3 +1,4 @@
+import panuphanPoster from "#/assets/branding/panuphan-cockpit.webp";
 import { COLOR_THEMES, getActiveColorTheme } from "#/themes/color-themes";
 
 export type FontKey =
@@ -88,9 +89,10 @@ export const AVAILABLE_WALLPAPERS: readonly WallpaperOption[] = [
   {
     key: "nova",
     label: "PANUPHAN AI (default)",
-    background:
-      "radial-gradient(900px 560px at 12% -10%, rgba(139, 92, 246, 0.22), transparent 62%), radial-gradient(820px 520px at 88% 4%, rgba(34, 211, 238, 0.16), transparent 64%)",
-    color: "#08090d",
+    // The launch poster doubles as the app backdrop; the scrim keeps the shell
+    // readable on top of the artwork.
+    background: `linear-gradient(rgba(4, 8, 18, 0.58), rgba(4, 8, 18, 0.74)), url("${panuphanPoster}")`,
+    color: "#04070f",
   },
   {
     key: "aurora",
@@ -253,6 +255,21 @@ export function resolveWallpaperBackground(
  * Applies the persisted font and wallpaper to the document. Called on boot and
  * whenever the appearance settings change.
  */
+// The default UI font is the system stack, so the Google Fonts stylesheet is
+// requested only when a web font is actually chosen in Settings.
+const WEB_FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap";
+const WEB_FONTS_LINK_ID = "nova-web-fonts";
+
+function ensureWebFontsLoaded(font: FontKey) {
+  if (font === "system" || document.getElementById(WEB_FONTS_LINK_ID)) return;
+  const link = document.createElement("link");
+  link.id = WEB_FONTS_LINK_ID;
+  link.rel = "stylesheet";
+  link.href = WEB_FONTS_URL;
+  document.head.appendChild(link);
+}
+
 export function applyAppearance() {
   if (!isBrowser()) return;
   const root = document.documentElement;
@@ -262,6 +279,7 @@ export function applyAppearance() {
     AVAILABLE_FONTS.find((option) => option.key === font)?.stack ??
     AVAILABLE_FONTS[0].stack;
   root.dataset.novaFont = font;
+  ensureWebFontsLoaded(font);
   root.style.setProperty("--nova-font-ui", stack);
 
   root.dataset.novaStreaming = readPersistedStreamingStyle();

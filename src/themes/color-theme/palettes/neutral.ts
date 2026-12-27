@@ -1,37 +1,39 @@
 // Shared neutral palette used by the OpenHands-Neutral and -Neo themes.
+// Pure greyscale that bottoms out at true black, so the default dark look reads
+// as ink on black rather than a blue-tinted slate.
 
 // HSL channel strings for the neutral grey palette (H=0, S=0%, L=hex/255*100)
 // prettier-ignore
 const NEUTRAL_HSL = {
-  50:  "0 0% 96.86%", // #F7F7F7
-  100: "0 0% 92.55%", // #ECECEC
-  200: "0 0% 86.27%", // #DCDCDC
-  300: "0 0% 74.51%", // #BEBEBE
-  400: "0 0% 59.22%", // #979797
-  500: "0 0% 45.1%",  // #737373
-  600: "0 0% 33.73%", // #565656
-  700: "0 0% 25.1%",  // #404040
-  800: "0 0% 19.22%", // #313131
-  850: "0 0% 15.69%", // #282828
-  900: "0 0% 12.55%", // #202020
-  950: "0 0% 9.41%",  // #181818
-  975: "0 0% 6.27%",  // #101010
+  50:  "0 0% 98%",    // #FAFAFA
+  100: "0 0% 95.69%", // #F4F4F4
+  200: "0 0% 89.41%", // #E4E4E4
+  300: "0 0% 76.47%", // #C3C3C3
+  400: "0 0% 63.14%", // #A1A1A1
+  500: "0 0% 49.02%", // #7D7D7D
+  600: "0 0% 36.86%", // #5E5E5E
+  700: "0 0% 27.45%", // #464646
+  800: "0 0% 18.04%", // #2E2E2E
+  850: "0 0% 13.33%", // #222222
+  900: "0 0% 9.41%",  // #181818
+  950: "0 0% 0%",     // #000000
+  975: "0 0% 3.53%",  // #090909
 };
 
 export const NEUTRAL_SCALE = {
-  "--cool-grey-50": "#F7F7F7",
-  "--cool-grey-100": "#ECECEC",
-  "--cool-grey-200": "#DCDCDC",
-  "--cool-grey-300": "#BEBEBE",
-  "--cool-grey-400": "#979797",
-  "--cool-grey-500": "#737373",
-  "--cool-grey-600": "#565656",
-  "--cool-grey-700": "#404040",
-  "--cool-grey-800": "#313131",
-  "--cool-grey-900": "#282828",
-  "--cool-grey-925": "#202020",
-  "--cool-grey-950": "#181818",
-  "--cool-grey-975": "#101010",
+  "--cool-grey-50": "#FAFAFA",
+  "--cool-grey-100": "#F4F4F4",
+  "--cool-grey-200": "#E4E4E4",
+  "--cool-grey-300": "#C3C3C3",
+  "--cool-grey-400": "#A1A1A1",
+  "--cool-grey-500": "#7D7D7D",
+  "--cool-grey-600": "#5E5E5E",
+  "--cool-grey-700": "#464646",
+  "--cool-grey-800": "#2E2E2E",
+  "--cool-grey-900": "#222222",
+  "--cool-grey-925": "#181818",
+  "--cool-grey-950": "#000000",
+  "--cool-grey-975": "#090909",
 };
 
 export const NEUTRAL_HEROUI = {

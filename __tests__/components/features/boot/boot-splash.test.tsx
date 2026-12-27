@@ -2,8 +2,6 @@ import { act, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 import { BootSplash } from "#/components/features/boot/boot-splash";
-import { BRAND } from "#/constants/brand";
-import { MAIN_BOT } from "#/constants/bot";
 
 describe("BootSplash", () => {
   beforeEach(() => {
@@ -15,31 +13,24 @@ describe("BootSplash", () => {
     vi.useRealTimers();
   });
 
-  it("introduces the product and the assistant before the app paints", () => {
+  it("paints the launch poster edge to edge on first paint", () => {
     renderWithProviders(<BootSplash />);
 
     const splash = screen.getByTestId("boot-splash");
-    expect(splash).toHaveTextContent(BRAND.name);
-    expect(splash).toHaveTextContent(MAIN_BOT.name);
-    expect(splash).toHaveTextContent("BOOT$TAGLINE");
-    expect(splash).toHaveTextContent("HOME$LOADING");
-  });
+    expect(splash).toHaveAttribute("aria-hidden", "true");
 
-  it("paints the PANUPHAN AI mark", () => {
-    renderWithProviders(<BootSplash />);
-
-    const mark = screen.getByTestId("boot-splash-mark");
-    expect(mark.tagName).toBe("IMG");
-    expect(mark.getAttribute("src")).toContain("nova-logo");
+    const poster = screen.getByTestId("boot-splash-mark");
+    expect(poster.tagName).toBe("IMG");
+    expect(poster.getAttribute("src")).toContain("panuphan-cockpit");
   });
 
   it("fades out and unmounts itself once the app has booted", () => {
     renderWithProviders(<BootSplash />);
 
-    act(() => vi.advanceTimersByTime(1300));
+    act(() => vi.advanceTimersByTime(650));
     expect(screen.getByTestId("boot-splash")).toHaveClass("opacity-0");
 
-    act(() => vi.advanceTimersByTime(600));
+    act(() => vi.advanceTimersByTime(300));
     expect(screen.queryByTestId("boot-splash")).not.toBeInTheDocument();
   });
 

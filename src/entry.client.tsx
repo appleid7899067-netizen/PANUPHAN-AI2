@@ -23,11 +23,23 @@ if (slashedUrl) {
   window.history.replaceState(window.history.state, "", slashedUrl);
 }
 
+// Boot must never wait indefinitely on a slow locale download (the
+// per-language JSON is ~165KB and the dev server serves it uncached):
+// hydrate after this long with whatever i18next has and let translations
+// pop in when they land — react-i18next re-renders on language load.
+const BOOT_READY_TIMEOUT_MS = 3_000;
+
 async function prepareApp() {
   // DigitalOcean Managed Agents in the browser: present only when the server
   // this page came from hosts the MARS bridge (scripts/mars-web-bridge.mjs).
   // Must settle before render — the UI reads `window.marsBridge` synchronously.
-  await Promise.all([waitForI18n(), installMarsWebBridge()]);
+  // The bridge probe itself is capped at 1.5s; the locale fetch is the slow
+  // one on poor links, so the pair races a timeout rather than blocking the
+  // first paint (and hydration) on the download.
+  await Promise.race([
+    Promise.all([waitForI18n(), installMarsWebBridge()]),
+    new Promise((resolve) => window.setTimeout(resolve, BOOT_READY_TIMEOUT_MS)),
+  ]);
 
   if (shouldStartMockWorker()) {
     const { worker } = await import("./mocks/browser");

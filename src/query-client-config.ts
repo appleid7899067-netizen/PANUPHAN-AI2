@@ -46,6 +46,14 @@ export const createAgentServerQueryClient = () => {
         // don't retry in lockstep and immediately re-trip the limiter.
         // Queries that set their own `retryDelay` are unaffected.
         retryDelay: getQueryRetryDelay,
+        // Without a staleTime every query is stale the instant it lands, so
+        // each window-focus / reconnect / remount refetched the whole app —
+        // on a slow link that read as a frozen, reloading screen. 15s keeps
+        // data honest while collapsing those refetch storms (in-flight
+        // requests still dedupe, and explicit invalidations still refetch
+        // immediately). Queries needing tighter freshness set their own.
+        staleTime: 15_000,
+        gcTime: 5 * 60_000,
       },
     },
     queryCache: new QueryCache({

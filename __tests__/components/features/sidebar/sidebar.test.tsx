@@ -944,4 +944,45 @@ describe("Sidebar", () => {
       JSON.stringify("/customize"),
     );
   });
+
+  describe("simple mode", () => {
+    const enableSimpleMode = () =>
+      window.localStorage.setItem("panuphan-simple-mode", "1");
+
+    it("shows only essentials behind the More expander", () => {
+      enableSimpleMode();
+      renderSidebar("/conversations");
+
+      expect(
+        screen.getByTestId("sidebar-conversations-link"),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("sidebar-models-link")).toBeInTheDocument();
+      expect(screen.queryByTestId("sidebar-dashboard-link")).toBeNull();
+      expect(screen.queryByTestId("sidebar-skills-nav-link")).toBeNull();
+      expect(screen.queryByTestId("sidebar-tools-link")).toBeNull();
+      expect(screen.queryByTestId("command-menu-trigger")).toBeNull();
+
+      const moreToggle = screen.getByTestId("sidebar-more-toggle");
+      expect(moreToggle).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(moreToggle);
+      expect(moreToggle).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByTestId("sidebar-dashboard-link")).toBeInTheDocument();
+    });
+
+    it("starts expanded on an advanced page", () => {
+      enableSimpleMode();
+      renderSidebar("/dashboard");
+
+      expect(screen.getByTestId("sidebar-dashboard-link")).toBeInTheDocument();
+    });
+
+    it("does not open the command menu from the keyboard shortcut", () => {
+      enableSimpleMode();
+      renderSidebar("/conversations");
+
+      fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+
+      expect(useCommandMenuStore.getState().isOpen).toBe(false);
+    });
+  });
 });

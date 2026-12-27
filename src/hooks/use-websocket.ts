@@ -23,9 +23,11 @@ export interface WebSocketHookOptions {
   };
 }
 
-// Reconnect backoff bounds: 1s, 2s, 4s, … capped at 30s.
+// Reconnect backoff bounds: 1s, 2s, 4s, … capped at 15s. The cap is the
+// worst-case wait after the server recovers; 30s felt like a hung
+// connection on every server restart / network blip.
 const RECONNECT_BASE_DELAY_MS = 1_000;
-const RECONNECT_MAX_DELAY_MS = 30_000;
+const RECONNECT_MAX_DELAY_MS = 15_000;
 
 export const useWebSocket = (url: string, options?: WebSocketHookOptions) => {
   const connectionKey = options?.connectionKey;

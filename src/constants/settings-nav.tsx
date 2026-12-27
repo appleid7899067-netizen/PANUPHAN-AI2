@@ -226,6 +226,28 @@ export const OSS_NAV_ITEMS: SettingsNavItem[] = [
 export const LOCKED_CLOUD_SETTINGS_NAV_PATH = "/settings/app";
 
 /**
+ * The settings pages simple mode shows up front. Simple mode (PANUPHAN AI's
+ * default face for new users) folds every other settings page behind an
+ * "Advanced" expander on the consolidated screen; turning it off in
+ * Application settings restores the full list. Paths, not section ids —
+ * see ESSENTIAL_CONSOLIDATED_SECTION_IDS for the consolidated screen's side.
+ */
+export const ESSENTIAL_SETTINGS_PATHS: ReadonlySet<string> = new Set([
+  "/settings/app",
+  "/settings/llm",
+  "/settings/secrets",
+  "/settings/mcp",
+]);
+
+/** Consolidated-screen section ids that stay visible in simple mode. */
+export const ESSENTIAL_CONSOLIDATED_SECTION_IDS: ReadonlySet<string> = new Set([
+  "application",
+  "llm",
+  "secrets",
+  "mcp",
+]);
+
+/**
  * Every settings page now renders as a section of `/settings/app`. The rail,
  * the command menu and the route loader all resolve a legacy page path through
  * this map so a page has one address in the product.

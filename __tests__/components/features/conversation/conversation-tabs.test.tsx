@@ -893,4 +893,26 @@ describe("ConversationTabs localStorage behavior", () => {
       );
     });
   });
+
+  describe("simple mode", () => {
+    it("keeps only files, terminal and browser in the strip", () => {
+      window.localStorage.setItem("panuphan-simple-mode", "1");
+      mockConversationId = REAL_CONVERSATION_ID;
+
+      render(<ConversationTabs />, {
+        wrapper: createWrapper(REAL_CONVERSATION_ID),
+      });
+
+      expect(screen.getByTestId("conversation-tab-files")).toBeInTheDocument();
+      expect(
+        screen.getByTestId("conversation-tab-terminal"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId("conversation-tab-browser"),
+      ).toBeInTheDocument();
+      expect(screen.queryByTestId("conversation-tab-commits")).toBeNull();
+      expect(screen.queryByTestId("conversation-tab-planner")).toBeNull();
+      expect(screen.queryByTestId("conversation-tab-usage")).toBeNull();
+    });
+  });
 });

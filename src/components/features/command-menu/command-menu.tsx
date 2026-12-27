@@ -12,6 +12,7 @@ import {
   useBreakpoint,
 } from "#/hooks/use-breakpoint";
 import { useCommandMenuStore } from "#/stores/command-menu-store";
+import { useSimpleMode } from "#/hooks/use-simple-mode";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useTurnIntoProjectCommand } from "#/hooks/mutation/use-turn-into-project";
 import { useUnifiedAgentProfilesAvailability } from "#/hooks/use-agent-profile-availability";
@@ -71,8 +72,11 @@ function matchesQuery({
 export function CommandMenu() {
   const isOpen = useCommandMenuStore((state) => state.isOpen);
   const open = useCommandMenuStore((state) => state.open);
+  // Simple mode hides the command palette entirely, shortcut included.
+  const isSimpleMode = useSimpleMode();
 
   React.useEffect(() => {
+    if (isSimpleMode) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         (event.metaKey || event.ctrlKey) &&
@@ -85,9 +89,9 @@ export function CommandMenu() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [isSimpleMode, open]);
 
-  if (!isOpen || typeof document === "undefined") {
+  if (!isOpen || isSimpleMode || typeof document === "undefined") {
     return null;
   }
 

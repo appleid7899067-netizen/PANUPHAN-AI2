@@ -18,6 +18,8 @@ import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useLocation } from "react-router";
+import { useSimpleMode } from "#/hooks/use-simple-mode";
+import { ESSENTIAL_CONSOLIDATED_SECTION_IDS } from "#/constants/settings-nav";
 
 // Every section carries its own heading, so the shell's page title would only
 // repeat the first one.
@@ -98,6 +100,19 @@ function SettingsSection({
   );
 }
 
+// Advanced section ids, named once so the `id` attribute and the
+// simple-mode gate below can never drift apart.
+const SECTION_AGENT_PROFILES = "agent-profiles";
+const SECTION_META_LLM = "meta-llm";
+const SECTION_SKILLS = "skills";
+const SECTION_AGENT_CONTEXT = "agent-context";
+const SECTION_CONDENSER = "condenser";
+const SECTION_CONVERSATION_LIMITS = "conversation-limits";
+const SECTION_RUNTIME = "runtime";
+const SECTION_VERIFICATION = "verification";
+const SECTION_EXPERIMENTAL = "experimental";
+const SECTION_DESIGN = "design";
+
 export default function ConsolidatedSettingsScreen() {
   const { t } = useTranslation("openhands");
   const { backend } = useActiveBackend();
@@ -108,6 +123,26 @@ export default function ConsolidatedSettingsScreen() {
   // redirect-to-/agents guard and navigate the whole page away.
   const isCloud = backend.kind === "cloud";
 
+  // Simple mode renders only the essential sections and folds the rest
+  // behind one expander. A deep link into an advanced section still opens
+  // it, so rail links, bookmarks and search results keep working.
+  const isSimpleMode = useSimpleMode();
+  const hashId = hash.replace(/^#/, "");
+  const [showAdvanced, setShowAdvanced] = React.useState(
+    () => hashId !== "" && !ESSENTIAL_CONSOLIDATED_SECTION_IDS.has(hashId),
+  );
+  React.useEffect(() => {
+    if (
+      isSimpleMode &&
+      hashId !== "" &&
+      !ESSENTIAL_CONSOLIDATED_SECTION_IDS.has(hashId)
+    ) {
+      setShowAdvanced(true);
+    }
+  }, [hashId, isSimpleMode]);
+  const showSection = (id: string) =>
+    !isSimpleMode || showAdvanced || ESSENTIAL_CONSOLIDATED_SECTION_IDS.has(id);
+
   return (
     <div className="flex flex-col gap-8">
       <SettingsSection
@@ -117,19 +152,24 @@ export default function ConsolidatedSettingsScreen() {
         <AppSettingsScreen />
       </SettingsSection>
 
-      <SettingsSection
-        id="agent-profiles"
-        title={t(I18nKey.SETTINGS$NAV_AGENT)}
-      >
-        <AgentProfilesLocalView />
-      </SettingsSection>
+      {showSection(SECTION_AGENT_PROFILES) && (
+        <SettingsSection
+          id={SECTION_AGENT_PROFILES}
+          title={t(I18nKey.SETTINGS$NAV_AGENT)}
+        >
+          <AgentProfilesLocalView />
+        </SettingsSection>
+      )}
 
       <SettingsSection id="llm" title={t(I18nKey.SETTINGS$NAV_LLM)}>
         <LlmSettingsScreen embedded />
       </SettingsSection>
 
-      {isCloud && (
-        <SettingsSection id="meta-llm" title={t(I18nKey.SETTINGS$NAV_META_LLM)}>
+      {isCloud && showSection(SECTION_META_LLM) && (
+        <SettingsSection
+          id={SECTION_META_LLM}
+          title={t(I18nKey.SETTINGS$NAV_META_LLM)}
+        >
           <MetaLlmSettingsView />
         </SettingsSection>
       )}
@@ -141,55 +181,89 @@ export default function ConsolidatedSettingsScreen() {
       <SettingsSection id="mcp" title={t(I18nKey.MARKETPLACES$KIND_MCP)}>
         <MCPPage />
       </SettingsSection>
+      {isSimpleMode && !showAdvanced ? (
+        <button
+          type="button"
+          data-testid="settings-show-advanced-settings"
+          aria-expanded={showAdvanced}
+          onClick={() => setShowAdvanced(true)}
+          className="w-fit cursor-pointer rounded-md border border-border px-3 py-2 text-sm text-contrast hover:bg-surface-raised"
+        >
+          {t(I18nKey.SETTINGS$ADVANCED)}
+        </button>
+      ) : null}
 
-      <SettingsSection id="skills" title={t(I18nKey.SKILLS_MODAL$TITLE)}>
-        <SkillsSettingsScreen embedded />
-      </SettingsSection>
-
-      <SettingsSection
-        id="agent-context"
-        title={t(I18nKey.SETTINGS$NAV_AGENT_CONTEXT)}
-      >
-        <AgentContextSettingsScreen />
-      </SettingsSection>
-
-      {isCloud && (
+      {showSection(SECTION_SKILLS) && (
         <SettingsSection
-          id="condenser"
+          id={SECTION_SKILLS}
+          title={t(I18nKey.SKILLS_MODAL$TITLE)}
+        >
+          <SkillsSettingsScreen embedded />
+        </SettingsSection>
+      )}
+
+      {showSection(SECTION_AGENT_CONTEXT) && (
+        <SettingsSection
+          id={SECTION_AGENT_CONTEXT}
+          title={t(I18nKey.SETTINGS$NAV_AGENT_CONTEXT)}
+        >
+          <AgentContextSettingsScreen />
+        </SettingsSection>
+      )}
+
+      {isCloud && showSection(SECTION_CONDENSER) && (
+        <SettingsSection
+          id={SECTION_CONDENSER}
           title={t(I18nKey.SETTINGS$NAV_CONDENSER)}
         >
           <CondenserSettingsScreen />
         </SettingsSection>
       )}
 
-      <SettingsSection
-        id="conversation-limits"
-        title={t(I18nKey.SETTINGS$NAV_CONVERSATION_LIMITS)}
-      >
-        <ConversationLimitsSettingsScreen />
-      </SettingsSection>
+      {showSection(SECTION_CONVERSATION_LIMITS) && (
+        <SettingsSection
+          id={SECTION_CONVERSATION_LIMITS}
+          title={t(I18nKey.SETTINGS$NAV_CONVERSATION_LIMITS)}
+        >
+          <ConversationLimitsSettingsScreen />
+        </SettingsSection>
+      )}
 
-      <SettingsSection id="runtime" title={t(I18nKey.SETTINGS$NAV_RUNTIME)}>
-        <RuntimeSettingsScreen />
-      </SettingsSection>
+      {showSection(SECTION_RUNTIME) && (
+        <SettingsSection
+          id={SECTION_RUNTIME}
+          title={t(I18nKey.SETTINGS$NAV_RUNTIME)}
+        >
+          <RuntimeSettingsScreen />
+        </SettingsSection>
+      )}
 
-      <SettingsSection
-        id="verification"
-        title={t(I18nKey.SETTINGS$NAV_VERIFICATION)}
-      >
-        <VerificationSettingsRoute />
-      </SettingsSection>
+      {showSection(SECTION_VERIFICATION) && (
+        <SettingsSection
+          id={SECTION_VERIFICATION}
+          title={t(I18nKey.SETTINGS$NAV_VERIFICATION)}
+        >
+          <VerificationSettingsRoute />
+        </SettingsSection>
+      )}
 
-      <SettingsSection
-        id="experimental"
-        title={t(I18nKey.SETTINGS$NAV_EXPERIMENTAL)}
-      >
-        <ExperimentalSettingsScreen />
-      </SettingsSection>
+      {showSection(SECTION_EXPERIMENTAL) && (
+        <SettingsSection
+          id={SECTION_EXPERIMENTAL}
+          title={t(I18nKey.SETTINGS$NAV_EXPERIMENTAL)}
+        >
+          <ExperimentalSettingsScreen />
+        </SettingsSection>
+      )}
 
-      <SettingsSection id="design" title={t(I18nKey.SETTINGS$NAV_DESIGN)}>
-        <DesignSystemPage />
-      </SettingsSection>
+      {showSection(SECTION_DESIGN) && (
+        <SettingsSection
+          id={SECTION_DESIGN}
+          title={t(I18nKey.SETTINGS$NAV_DESIGN)}
+        >
+          <DesignSystemPage />
+        </SettingsSection>
+      )}
     </div>
   );
 }

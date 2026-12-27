@@ -73,6 +73,8 @@ describe("createAgentServerQueryClient", () => {
             );
           },
           retry: false,
+          // A refresh must bypass the client's default 15s staleTime.
+          staleTime: 0,
         }),
       ).rejects.toThrow(message);
       expect(toastSpy).toHaveBeenCalledTimes(shouldToast ? 1 : 0);
@@ -83,6 +85,7 @@ describe("createAgentServerQueryClient", () => {
         await client.fetchQuery({
           queryKey,
           queryFn: async () => ({ title: "Recovered" }),
+          staleTime: 0,
         });
         expect(client.getQueryData(queryKey)).toEqual({ title: "Recovered" });
       }

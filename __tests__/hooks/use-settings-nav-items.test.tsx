@@ -232,4 +232,25 @@ describe("useSettingsNavItems", () => {
       .map((item) => (item.type === "item" ? item.item.to : null));
     expect(paths).toEqual(["/settings/app#application"]);
   });
+
+  it("lists only the essential pages in simple mode", () => {
+    window.localStorage.setItem("panuphan-simple-mode", "1");
+    try {
+      useConfigMock.mockReturnValue({ data: createConfig() });
+
+      const { result } = renderHook(() => useSettingsNavItems());
+      const paths = result.current
+        .filter((item) => item.type === "item")
+        .map((item) => (item.type === "item" ? item.item.to : null));
+
+      expect(paths).toEqual([
+        "/settings/app#application",
+        "/settings/app#llm",
+        "/settings/app#secrets",
+        "/settings/app#mcp",
+      ]);
+    } finally {
+      window.localStorage.removeItem("panuphan-simple-mode");
+    }
+  });
 });

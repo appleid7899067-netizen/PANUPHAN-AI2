@@ -27,7 +27,7 @@ describe("BootSplash", () => {
   it("fades out and unmounts itself once the app has booted", () => {
     renderWithProviders(<BootSplash />);
 
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(1_200));
     expect(screen.getByTestId("boot-splash")).toHaveClass("opacity-0");
 
     act(() => vi.advanceTimersByTime(300));

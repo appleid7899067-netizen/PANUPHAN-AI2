@@ -2,9 +2,9 @@ import React from "react";
 import panuphanPoster from "#/assets/branding/panuphan-cockpit.webp";
 
 const SEEN_KEY = "panu-boot-splash-seen";
-// The artwork also backs the app itself, so a short beat is enough to hand
+// The artwork also backs the app itself, so the team poster gets a real beat
 // over without the user waiting on an animation.
-const HOLD_MS = 200;
+const HOLD_MS = 1_200;
 const FADE_MS = 300;
 
 type Phase = "visible" | "fading" | "gone";
@@ -53,6 +53,7 @@ export function BootSplash() {
         src={panuphanPoster}
         alt=""
         aria-hidden
+        fetchPriority="high"
         className="absolute inset-0 size-full object-cover object-center"
       />
     </div>

@@ -49,6 +49,20 @@ export class SecretsService {
   }
 
   /**
+   * One secret's value, for features that act with it, such as publishing to
+   * Vercel. Answers a 404 when the secret is not set. Cloud backends keep the
+   * value on the server and do not hand it back.
+   */
+  static async getSecret(name: string): Promise<string> {
+    if (getActiveBackend().backend.kind === "cloud") {
+      throw new Error("Secrets are not readable on this backend.");
+    }
+    return withRetry(() =>
+      new SettingsClient(getAgentServerClientOptions()).getSecret(name),
+    );
+  }
+
+  /**
    * Create or update a custom secret (upsert by name).
    * Uses the agent-server API endpoint: PUT /api/settings/secrets
    *

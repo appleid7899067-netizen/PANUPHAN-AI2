@@ -24,6 +24,7 @@ import {
 } from "@openhands/typescript-client/clients";
 
 import { getAgentServerClientOptions } from "../agent-server-client-options";
+import { isSdkHttpStatusError } from "../agent-server-compatibility";
 import { artifactMediaType } from "#/utils/project-artifact-kind";
 
 export { projectIdKey };
@@ -152,6 +153,30 @@ class ProjectsService {
   static async readMemory(projectId: string, name: string): Promise<string> {
     const file = await client().readMemory(projectId, name);
     return file.content;
+  }
+
+  /**
+   * Replace a whole memory file. The server checks the revision the file has
+   * now, so a memory file someone else rewrote in between answers 409 instead
+   * of being overwritten.
+   */
+  static async writeMemory(
+    projectId: string,
+    name: string,
+    content: string,
+  ): Promise<ProjectMemoryFileContent> {
+    const projects = client();
+    let baseRevision: string | null = null;
+    try {
+      baseRevision = (await projects.readMemory(projectId, name)).revision;
+    } catch (error) {
+      if (!isSdkHttpStatusError(error, 404)) throw error;
+    }
+    return projects.writeMemory(projectId, name, content, { baseRevision });
+  }
+
+  static async deleteMemory(projectId: string, name: string): Promise<void> {
+    await client().deleteMemory(projectId, name);
   }
 }
 

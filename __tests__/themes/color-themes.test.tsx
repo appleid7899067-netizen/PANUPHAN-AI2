@@ -227,10 +227,26 @@ describe("color themes", () => {
         const reference = /^var\((--[\w-]+)\)$/.exec(value);
         return reference ? resolve(reference[1]) : value;
       };
-      const channels = (hex: string): number[] =>
-        [1, 3, 5].map(
+      // Translucent (glass) surfaces composite over the page canvas of the
+      // matching appearance — black behind dark glass, white behind light.
+      // Opaque tokens (alpha 1) pass through unchanged.
+      const backdrop = theme.appearance === "dark" ? [0, 0, 0] : [1, 1, 1];
+      const channels = (hex: string): number[] => {
+        const rgba = /^rgba?\(([^)]+)\)$/.exec(hex);
+        if (rgba) {
+          const parts = rgba[1].split(/[,\\s/]+/).map(Number);
+          const alpha = parts[3] ?? 1;
+          return parts
+            .slice(0, 3)
+            .map(
+              (channel, index) =>
+                (channel / 255) * alpha + backdrop[index] * (1 - alpha),
+            );
+        }
+        return [1, 3, 5].map(
           (offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255,
         );
+      };
       const luminance = (color: string | number[]): number => {
         const values = typeof color === "string" ? channels(color) : color;
         const linear = values.map((channel) =>

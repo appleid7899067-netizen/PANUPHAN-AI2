@@ -7,6 +7,11 @@ export type FontKey =
   | "noto-sans-thai"
   | "ibm-plex-sans-thai"
   | "sarabun"
+  | "kanit"
+  | "prompt"
+  | "mitr"
+  | "chakra-petch"
+  | "k2d"
   | "jetbrains-mono";
 
 export type WallpaperKey =
@@ -75,6 +80,32 @@ export const AVAILABLE_FONTS: readonly FontOption[] = [
     key: "sarabun",
     label: "Sarabun",
     stack: '"Sarabun", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif',
+  },
+  {
+    key: "kanit",
+    label: "Kanit",
+    stack: '"Kanit", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif',
+  },
+  {
+    key: "prompt",
+    label: "Prompt",
+    stack: '"Prompt", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif',
+  },
+  {
+    key: "mitr",
+    label: "Mitr",
+    stack: '"Mitr", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif',
+  },
+  {
+    key: "chakra-petch",
+    label: "Chakra Petch",
+    stack:
+      '"Chakra Petch", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif',
+  },
+  {
+    key: "k2d",
+    label: "K2D",
+    stack: '"K2D", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif',
   },
   {
     key: "jetbrains-mono",
@@ -255,18 +286,39 @@ export function resolveWallpaperBackground(
  * Applies the persisted font and wallpaper to the document. Called on boot and
  * whenever the appearance settings change.
  */
-// The default UI font is the system stack, so the Google Fonts stylesheet is
-// requested only when a web font is actually chosen in Settings.
-const WEB_FONTS_URL =
-  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap";
+// The default UI font is the system stack, so a Google Fonts stylesheet is
+// requested only when a web font is actually chosen in Settings — and only
+// for that one family, so offering many choices costs nothing until picked.
+const FONT_GOOGLE_FAMILIES: Partial<Record<FontKey, string>> = {
+  inter: "Inter:wght@400;500;600;700",
+  "noto-sans-thai": "Noto+Sans+Thai:wght@400;500;600;700",
+  "ibm-plex-sans-thai": "IBM+Plex+Sans+Thai:wght@400;500;600;700",
+  sarabun: "Sarabun:wght@400;500;600;700",
+  kanit: "Kanit:wght@400;500;600;700",
+  prompt: "Prompt:wght@400;500;600;700",
+  mitr: "Mitr:wght@300;400;500;600",
+  "chakra-petch": "Chakra+Petch:wght@400;500;600;700",
+  k2d: "K2D:wght@400;500;600;700",
+  "jetbrains-mono": "JetBrains+Mono:wght@400;500",
+};
 const WEB_FONTS_LINK_ID = "nova-web-fonts";
 
 function ensureWebFontsLoaded(font: FontKey) {
-  if (font === "system" || document.getElementById(WEB_FONTS_LINK_ID)) return;
+  const family = FONT_GOOGLE_FAMILIES[font];
+  if (!family) return;
+  const href = `https://fonts.googleapis.com/css2?family=${family}&display=swap`;
+  const existing = document.getElementById(
+    WEB_FONTS_LINK_ID,
+  ) as HTMLLinkElement | null;
+  if (existing) {
+    // Switching fonts repoints the same link at the new family only.
+    if (existing.href !== href) existing.href = href;
+    return;
+  }
   const link = document.createElement("link");
   link.id = WEB_FONTS_LINK_ID;
   link.rel = "stylesheet";
-  link.href = WEB_FONTS_URL;
+  link.href = href;
   document.head.appendChild(link);
 }
 

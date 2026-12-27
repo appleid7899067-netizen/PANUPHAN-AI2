@@ -180,6 +180,9 @@ export function applyColorTheme(key: ColorThemeKey): void {
 
   activeColorTheme = key;
   document.documentElement.style.colorScheme = COLOR_THEMES[key].appearance;
+  // Lets stylesheet rules key off the active palette (e.g. the glass
+  // themes' page-canvas colour) without parsing the injected sheet.
+  document.documentElement.dataset.novaColorTheme = key;
   for (const listener of colorThemeListeners) listener();
 }
 

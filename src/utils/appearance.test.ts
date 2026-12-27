@@ -53,6 +53,31 @@ describe("appearance", () => {
     expect(root().style.getPropertyValue("--nova-font-ui")).toBe(option.stack);
   });
 
+  it("offers extra Thai-friendly font families", () => {
+    const keys = AVAILABLE_FONTS.map((font) => font.key);
+    for (const key of ["kanit", "prompt", "mitr", "chakra-petch", "k2d"]) {
+      expect(keys).toContain(key);
+    }
+  });
+
+  it("loads only the chosen web font family and repoints on switch", () => {
+    setFont("kanit");
+
+    const link = document.getElementById(
+      "nova-web-fonts",
+    ) as HTMLLinkElement | null;
+    expect(link).not.toBeNull();
+    expect(link!.href).toContain("family=Kanit");
+    expect(link!.href).not.toContain("family=Inter");
+
+    setFont("prompt");
+
+    expect(link!.href).toContain("family=Prompt");
+    expect(link!.href).not.toContain("Kanit");
+
+    link!.remove();
+  });
+
   it("defaults the wallpaper to the PANUPHAN AI preset and ignores unknown presets", () => {
     expect(readPersistedWallpaper()).toBe("nova");
 

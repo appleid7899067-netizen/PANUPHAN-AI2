@@ -88,6 +88,8 @@ const palettes: Record<ColorThemeKey, ITheme> = {
   "light-plus": light,
   "solarized-light": solarized,
   paper,
+  "glass-dark": dark,
+  "glass-light": light,
 };
 
 export function getTerminalTheme(

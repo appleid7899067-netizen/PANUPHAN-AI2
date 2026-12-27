@@ -57,6 +57,8 @@ const SYNTAX_THEMES: Record<ColorThemeKey, typeof vs> = {
   "light-plus": vs,
   "solarized-light": solarizedlight,
   paper,
+  "glass-dark": vscDarkPlus,
+  "glass-light": vs,
 };
 
 export function getSyntaxHighlighterTheme(theme: ColorThemeKey) {

@@ -20,7 +20,7 @@ describe("ThemeInput", () => {
   it("shows the palette that is actually applied", () => {
     render(<ThemeInput />);
     const input = screen.getByLabelText("SETTINGS$COLOR_THEME");
-    expect(input).toHaveValue("OpenHands-Neutral");
+    expect(input).toHaveValue("PANU Ink");
 
     act(() => setColorTheme("light-plus"));
     expect(input).toHaveValue("Light+");

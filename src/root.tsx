@@ -148,9 +148,30 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
+// The gate screens (loading / no-backend recovery / first-run onboarding)
+// render OUTSIDE the themed app shell, so the default theme's poster
+// backdrop never reaches them and they showed flat black. Give them the
+// same PANUPHAN poster background (with a scrim for legibility) the
+// default theme uses inside the shell — it is the first thing a new
+// user sees, so it should be the brand image, not a black void.
+/* eslint-disable shadcn/no-inline-styles -- the poster is an imported asset
+   URL (a dynamic value a static class cannot reference), and these gate
+   screens render outside the themed shell that would otherwise carry it. */
+const POSTER_BACKGROUND_STYLE: React.CSSProperties = {
+  backgroundImage: `linear-gradient(rgba(2, 6, 16, 0.62), rgba(2, 6, 16, 0.82)), url("${panuphanPoster}")`,
+  backgroundSize: "cover",
+  backgroundPosition: "center top",
+  backgroundRepeat: "no-repeat",
+  backgroundColor: "#020610",
+};
+/* eslint-enable shadcn/no-inline-styles */
+
 function AgentServerBootstrapLoading() {
   return (
-    <main className="min-h-screen bg-canvas-base px-6 py-10 text-contrast">
+    <main
+      style={POSTER_BACKGROUND_STYLE}
+      className="min-h-screen px-6 py-10 text-contrast"
+    >
       <div className="mx-auto flex min-h-screen max-w-6xl items-center justify-center">
         <div className="rounded-3xl border border-contrast/10 bg-canvas-base/80 px-8 py-10 shadow-2xl">
           <LoadingSpinner size="large" />
@@ -185,7 +206,8 @@ function MissingAgentServerScreen() {
   return (
     <main
       data-testid="agent-server-onboarding-screen"
-      className="min-h-screen bg-canvas-base"
+      style={POSTER_BACKGROUND_STYLE}
+      className="min-h-screen"
     >
       <React.Suspense fallback={null}>
         <ManageBackendsModal onClose={handleClose} recoveryMode />
@@ -229,7 +251,8 @@ function FirstRunOnboardingScreen({ onClose }: { onClose: () => void }) {
     return (
       <main
         data-testid="first-run-onboarding-screen"
-        className="min-h-screen bg-canvas-base"
+        style={POSTER_BACKGROUND_STYLE}
+        className="min-h-screen"
       >
         <React.Suspense fallback={<AgentServerBootstrapLoading />}>
           <BackendFormModal
@@ -246,7 +269,8 @@ function FirstRunOnboardingScreen({ onClose }: { onClose: () => void }) {
   return (
     <main
       data-testid="first-run-onboarding-screen"
-      className="min-h-screen bg-canvas-base"
+      style={POSTER_BACKGROUND_STYLE}
+      className="min-h-screen"
     >
       <NavigationProvider value={navigationValue}>
         <React.Suspense fallback={<AgentServerBootstrapLoading />}>

@@ -4,6 +4,7 @@ import { AgentServerUIRoot } from "#/components/providers/agent-server-ui-root";
 import {
   AVAILABLE_COLOR_THEMES,
   COLOR_THEME_BOOTSTRAP_SCRIPT,
+  COLOR_THEMES,
   DEFAULT_COLOR_THEME,
   applyColorTheme,
   getColorThemeCss,

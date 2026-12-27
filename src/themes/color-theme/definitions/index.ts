@@ -5,6 +5,8 @@ import { openhandsNeo } from "./openhands-neo";
 import { lightPlus } from "./light-plus";
 import { solarizedLight } from "./solarized-light";
 import { paper } from "./paper";
+import { glassDark } from "./glass-dark";
+import { glassLight } from "./glass-light";
 
 /**
  * The theme registry.
@@ -19,6 +21,8 @@ export const COLOR_THEMES: Record<ColorThemeKey, ColorThemeDefinition> = {
   "light-plus": lightPlus,
   "solarized-light": solarizedLight,
   paper,
+  "glass-dark": glassDark,
+  "glass-light": glassLight,
 };
 
 export const DEFAULT_COLOR_THEME: ColorThemeKey = "openhands-neutral";

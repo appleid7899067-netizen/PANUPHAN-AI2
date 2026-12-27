@@ -223,6 +223,20 @@ html[data-nova-wallpaper] [data-agent-server-ui] [data-nova-panel] {
   background-color: color-mix(in srgb, var(--oh-color-base) 86%, transparent);
 }
 
+/* Glass themes paint translucent surfaces, so the page canvas behind them
+   needs a matching colour — otherwise panels composite over the browser's
+   white default when no wallpaper is chosen. While a wallpaper is active
+   its own body rule above keeps painting the backdrop instead. */
+html[data-nova-color-theme="glass-dark"]:not([data-nova-wallpaper])
+  body[data-agent-server-ui] {
+  background-color: #05070d !important;
+}
+
+html[data-nova-color-theme="glass-light"]:not([data-nova-wallpaper])
+  body[data-agent-server-ui] {
+  background-color: #f8fafc !important;
+}
+
 /* ── novaagent streaming styles ───────────────────────────────────────── */
 /* The chat marks a reply still being written with data-streaming="true" and
    the chosen animation lives on <html data-nova-streaming>. Styles only add

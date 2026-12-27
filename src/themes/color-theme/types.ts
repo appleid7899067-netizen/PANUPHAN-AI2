@@ -6,7 +6,9 @@ export type ColorThemeKey =
   | "openhands-neo"
   | "light-plus"
   | "solarized-light"
-  | "paper";
+  | "paper"
+  | "glass-dark"
+  | "glass-light";
 
 export type ColorThemeAppearance = "dark" | "light";
 

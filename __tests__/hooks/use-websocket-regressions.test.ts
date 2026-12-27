@@ -142,7 +142,7 @@ describe("useWebSocket", () => {
 
       // Act/Assert: just before the timeout the handshake is still pending.
       await act(async () => {
-        vi.advanceTimersByTime(9_999);
+        vi.advanceTimersByTime(29_999);
       });
       expect(firstSocket.readyState).toBe(MockWebSocket.CONNECTING);
       expect(MockWebSocket.instances).toHaveLength(1);
@@ -225,7 +225,7 @@ describe("useWebSocket", () => {
     }
   });
 
-  it("spaces reconnect attempts with exponential backoff capped at 30s", async () => {
+  it("spaces reconnect attempts with exponential backoff capped at 15s", async () => {
     // Arrange: every connection attempt fails immediately.
     class MockWebSocket {
       static readonly CONNECTING = 0;
@@ -295,15 +295,15 @@ describe("useWebSocket", () => {
       await expectInstancesAfter(1, 4);
       await expectInstancesAfter(7_999, 4);
       await expectInstancesAfter(1, 5);
-      await expectInstancesAfter(15_999, 5);
+      await expectInstancesAfter(14_999, 5);
       await expectInstancesAfter(1, 6);
 
-      // The sixth failure would double to 32s; the cap holds it at 30s...
-      await expectInstancesAfter(29_999, 6);
+      // The sixth failure would double to 32s; the cap holds it at 15s...
+      await expectInstancesAfter(14_999, 6);
       await expectInstancesAfter(1, 7);
 
-      // ...and every failure after that stays at 30s rather than growing.
-      await expectInstancesAfter(29_999, 7);
+      // ...and every failure after that stays at 15s rather than growing.
+      await expectInstancesAfter(14_999, 7);
       await expectInstancesAfter(1, 8);
 
       unmount();

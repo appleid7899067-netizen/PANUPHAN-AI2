@@ -2,7 +2,12 @@
 // Chrome serializes WebSocket handshakes per host — a hung handshake also
 // blocks every other socket to the same origin until it settles. Close it
 // after this long so a retry (and any other queued handshake) can proceed.
-const HANDSHAKE_TIMEOUT_MS = 10_000;
+//
+// 30s (not 10s): a cold agent-server start (uvx download/launch) or a slow
+// mobile link routinely needs longer than 10s just to accept the upgrade.
+// Aborting at 10s turned every slow start into a close→backoff→abort loop
+// that surfaced to the user as a connection that never comes up.
+const HANDSHAKE_TIMEOUT_MS = 30_000;
 
 /**
  * Watches a freshly constructed socket's handshake and closes the socket if it

@@ -81,6 +81,9 @@ function executeFailingQuery(
     },
     meta,
     retry: false,
+    // Simulate a polling refresh: the app client now caches for 15s by
+    // default, and a "refresh" must bypass that to reach the error path.
+    staleTime: 0,
   });
 }
 

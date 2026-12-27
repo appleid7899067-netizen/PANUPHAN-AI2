@@ -21,6 +21,7 @@ import {
   getHealthSnapshot,
   recordBackendFailure,
   recordBackendSuccess,
+  resetBackendHealth,
   subscribeBackendHealth,
 } from "#/api/backend-registry/health-store";
 import { MAX_CONSECUTIVE_FAILURES } from "#/api/backend-registry/health-storage";
@@ -33,6 +34,15 @@ const REFRESH_INTERVAL_MS = 30000;
 // main UI. They do not need local-runtime-level freshness, and a slower cadence
 // avoids competing with conversation, sandbox, and repository requests.
 const CLOUD_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+// A locally-disabled backend (5 consecutive failed probes) re-arms itself
+// this long after its last failure if it is still mounted in the UI.
+// Without it, a backend that merely restarted — or flapped for >2.5min
+// during a slow cold start — stayed "disconnected" forever (the disabled
+// flag is persisted) until the user thought to edit its config, even
+// though it had been back for hours. The re-arm costs one probe per
+// 5min per dead backend, which is the hammering the disable was meant
+// to avoid, just at recovery cadence instead of never.
+const DISABLED_RECOVERY_MS = 5 * 60 * 1000;
 const PROBE_TIMEOUT_MS = 4000;
 export { INVALID_BACKEND_API_KEY_ERROR } from "#/api/agent-server-compatibility";
 export const MISSING_BACKEND_API_KEY_ERROR = "API key required";
@@ -224,6 +234,35 @@ export function useBackendsHealth(
   );
 
   const activeBackendId = useActiveBackend().backend.id;
+
+  // Slow self-recovery for locally-disabled backends (see
+  // DISABLED_RECOVERY_MS). Local only and never for MARS session backends:
+  // a probe travels their tunnel and would wake an idle-paused sandbox.
+  // Cloud backends keep the manual/one-shot re-arm paths above.
+  const backendsRef = React.useRef(backends);
+  backendsRef.current = backends;
+  React.useEffect(() => {
+    const rearmExpiredDisabledBackends = () => {
+      const now = Date.now();
+      for (const backend of backendsRef.current) {
+        if (backend.kind !== "local" || backend.marsSessionId) continue;
+        const entry = getHealthSnapshot()[backend.id];
+        if (
+          entry?.disabled &&
+          entry.lastFailureAt != null &&
+          now - entry.lastFailureAt >= DISABLED_RECOVERY_MS
+        ) {
+          resetBackendHealth(backend.id);
+        }
+      }
+    };
+    rearmExpiredDisabledBackends();
+    const timer = window.setInterval(
+      rearmExpiredDisabledBackends,
+      REFRESH_INTERVAL_MS,
+    );
+    return () => window.clearInterval(timer);
+  }, []);
 
   const results = useQueries({
     queries: backends.map((b) => {

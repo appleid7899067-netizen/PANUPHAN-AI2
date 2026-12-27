@@ -120,13 +120,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
         />
         <Meta />
         <Links />
-        {/* The launch poster is the first thing the app paints; start the
-            download before the bundle asks for it. */}
+        {/* The launch poster is decorative: preload it at low priority so
+            the 210KB image never competes with the JS/CSS that make the app
+            interactive on slow links. */}
         <link
           rel="preload"
           as="image"
           href={panuphanPoster}
-          fetchPriority="high"
+          fetchPriority="low"
         />
         <script
           dangerouslySetInnerHTML={{ __html: COLOR_THEME_BOOTSTRAP_SCRIPT }}

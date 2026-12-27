@@ -533,6 +533,39 @@ describe("useBackendsHealth", () => {
     });
   });
 
+  it("re-arms a persisted-disabled local backend once its last failure is old enough", async () => {
+    // Arrange — a prior session exhausted its probes 6 minutes ago: the
+    // backend may have restarted since, but the persisted disabled flag
+    // would otherwise keep the UI disconnected indefinitely.
+    window.localStorage.setItem(
+      BACKEND_HEALTH_STORAGE_KEY,
+      JSON.stringify({
+        [localBackend.id]: {
+          consecutiveFailures: MAX_CONSECUTIVE_FAILURES,
+          lastError: "ECONNREFUSED",
+          lastFailureAt: Date.now() - 6 * 60_000,
+          disabled: true,
+        },
+      }),
+    );
+    __resetHealthStoreForTests();
+    getSettingsMock.mockResolvedValue({});
+
+    // Act
+    const { result } = renderHook(() => useBackendsHealth([localBackend]), {
+      wrapper,
+    });
+
+    // Assert — the expired disable re-arms and a fresh probe reports healthy.
+    await waitFor(() =>
+      expect(result.current[localBackend.id]).toMatchObject({
+        isConnected: true,
+        disabled: false,
+      }),
+    );
+    expect(getSettingsMock).toHaveBeenCalled();
+  });
+
   it("re-arms polling after the user edits the backend (resetBackendHealth clears the disabled flag)", async () => {
     // Arrange — start from the persisted-disabled state.
     window.localStorage.setItem(

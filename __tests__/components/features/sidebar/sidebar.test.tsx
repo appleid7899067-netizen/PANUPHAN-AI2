@@ -74,19 +74,36 @@ vi.mock("#/hooks/query/use-settings", () => ({
   getErrorStatus: () => undefined,
 }));
 
+// Mutable so a test can render the rail with a cloud backend active.
+const activeBackendMockState = vi.hoisted(() => ({
+  kind: "local" as "local" | "cloud",
+  host: "http://localhost:3001",
+  orgId: null as string | null,
+}));
+
 vi.mock("#/contexts/active-backend-context", () => {
-  const active = {
-    backend: { id: "local", name: "Local", kind: "local" },
-    orgId: null,
-  };
+  const makeActive = () => ({
+    backend: {
+      id: activeBackendMockState.kind === "cloud" ? "cloud" : "local",
+      name:
+        activeBackendMockState.kind === "cloud" ? "OpenHands Cloud" : "Local",
+      kind: activeBackendMockState.kind,
+      host: activeBackendMockState.host,
+      apiKey: "test-key",
+    },
+    orgId: activeBackendMockState.orgId,
+  });
 
   return {
-    useActiveBackendContext: () => ({
-      backends: [active.backend],
-      active,
-      setActive: vi.fn(),
-    }),
-    useActiveBackend: () => active,
+    useActiveBackendContext: () => {
+      const active = makeActive();
+      return {
+        backends: [active.backend],
+        active,
+        setActive: vi.fn(),
+      };
+    },
+    useActiveBackend: () => makeActive(),
   };
 });
 
@@ -293,6 +310,9 @@ describe("Sidebar", () => {
     useSidebarStore.setState({ collapsed: false });
     sidebarConversationListMockState.renderNestedEscapeMenu = false;
     factoriesSupport.isSupported = false;
+    activeBackendMockState.kind = "local";
+    activeBackendMockState.host = "http://localhost:3001";
+    activeBackendMockState.orgId = null;
   });
 
   afterEach(() => {
@@ -300,6 +320,9 @@ describe("Sidebar", () => {
     useSidebarStore.setState({ collapsed: false });
     useCommandMenuStore.setState({ isOpen: false });
     sidebarConversationListMockState.renderNestedEscapeMenu = false;
+    activeBackendMockState.kind = "local";
+    activeBackendMockState.host = "http://localhost:3001";
+    activeBackendMockState.orgId = null;
   });
 
   it.each([
@@ -626,6 +649,21 @@ describe("Sidebar", () => {
     const { navigate } = renderSidebar("/conversations");
 
     fireEvent.click(screen.getByTestId("collapsed-settings-link"));
+    expect(navigate).toHaveBeenCalledWith("/settings", { replace: false });
+  });
+
+  it("keeps the collapsed settings icon internal with a cloud backend", () => {
+    activeBackendMockState.kind = "cloud";
+    activeBackendMockState.host = "https://app.all-hands.dev";
+    activeBackendMockState.orgId = "org-1";
+    useSidebarStore.setState({ collapsed: true });
+    const { navigate } = renderSidebar("/conversations");
+
+    const settingsLink = screen.getByTestId("collapsed-settings-link");
+    expect(settingsLink).toHaveAttribute("href", "/settings");
+    expect(settingsLink).not.toHaveAttribute("target", "_blank");
+
+    fireEvent.click(settingsLink);
     expect(navigate).toHaveBeenCalledWith("/settings", { replace: false });
   });
 
@@ -983,6 +1021,23 @@ describe("Sidebar", () => {
       const settingsLink = screen.getByTestId("sidebar-settings-link");
       expect(settingsLink).toBeInTheDocument();
       expect(settingsLink).toHaveTextContent("Settings");
+
+      fireEvent.click(settingsLink);
+      expect(navigate).toHaveBeenCalledWith("/settings", { replace: false });
+    });
+
+    it("opens Settings inside this app even with a cloud backend active", () => {
+      // Regression: with a cloud backend the Settings row used to link out
+      // to {cloudHost}/settings (app.all-hands.dev), bouncing users off the
+      // deployed site instead of opening this app's /settings page.
+      activeBackendMockState.kind = "cloud";
+      activeBackendMockState.host = "https://app.all-hands.dev";
+      activeBackendMockState.orgId = "org-1";
+      const { navigate } = renderSidebar("/conversations");
+
+      const settingsLink = screen.getByTestId("sidebar-settings-link");
+      expect(settingsLink).toHaveAttribute("href", "/settings");
+      expect(settingsLink).not.toHaveAttribute("target", "_blank");
 
       fireEvent.click(settingsLink);
       expect(navigate).toHaveBeenCalledWith("/settings", { replace: false });

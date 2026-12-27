@@ -13,6 +13,7 @@ import { HelpLink } from "#/ui/help-link";
 import { PRODUCT_URL } from "#/utils/constants";
 import { useSearchProviders } from "#/hooks/query/use-search-providers";
 import { useProviderModels } from "#/hooks/query/use-provider-models";
+import { useLiveEndpointModels } from "#/hooks/query/use-live-endpoint-models";
 import { FREE_MODEL_BADGE_LABEL } from "#/utils/format-model-name";
 import { FreeOpenHandsModelsNote } from "#/components/shared/free-models-note";
 import type { LLMProvider } from "#/api/config-service/config-service.types";
@@ -61,6 +62,9 @@ interface ModelSelectorProps {
   ) => void;
   wrapperClassName?: string;
   labelClassName?: string;
+  /** When both apiKey and baseUrl are set, models are listed live from the endpoint. */
+  apiKey?: string;
+  baseUrl?: string;
 }
 
 function OpenOnClickInput({ testId, name }: { testId: string; name: string }) {
@@ -84,6 +88,8 @@ export function ModelSelector({
   onDefaultValuesChanged,
   wrapperClassName,
   labelClassName,
+  apiKey,
+  baseUrl,
 }: ModelSelectorProps) {
   const [, setLitellmId] = React.useState<string | null>(null);
   const [selectedProvider, setSelectedProvider] = React.useState<string | null>(
@@ -93,10 +99,31 @@ export function ModelSelector({
 
   const { data: providers = [] } = useSearchProviders();
   const {
-    data: providerModels = [],
-    isLoading: isLoadingModels,
-    error: modelsError,
+    data: catalogModels = [],
+    isLoading: isLoadingCatalog,
+    error: catalogError,
   } = useProviderModels(selectedProvider);
+
+  const {
+    data: liveModels = [],
+    isLoading: isLoadingLive,
+    isFetching: isFetchingLive,
+    error: liveError,
+    isSuccess: liveSuccess,
+  } = useLiveEndpointModels({
+    apiKey,
+    baseUrl,
+    providerHint: selectedProvider,
+  });
+
+  // Prefer live endpoint models when a custom base URL + key are present and
+  // the listing succeeded; otherwise fall back to the catalog list.
+  const useLiveList = Boolean(baseUrl?.trim()) && liveSuccess && liveModels.length >= 0;
+  const providerModels = useLiveList ? liveModels : catalogModels;
+  const isLoadingModels = useLiveList
+    ? isLoadingLive || isFetchingLive
+    : isLoadingCatalog;
+  const modelsError = useLiveList ? liveError : catalogError;
 
   const verifiedProviders = React.useMemo(
     () => providers.filter((p) => p.verified).sort(compareProviderLabels),
@@ -329,6 +356,14 @@ export function ModelSelector({
       <fieldset className="flex flex-col gap-2.5 w-full">
         <label className={cn("text-sm", labelClassName)}>
           {t(I18nKey.LLM$MODEL)}
+          {useLiveList ? (
+            <span
+              data-testid="live-models-hint"
+              className="ml-2 text-xs text-muted"
+            >
+              ({liveModels.length} from endpoint)
+            </span>
+          ) : null}
         </label>
         <div className="relative">
           <ComboBox
@@ -370,7 +405,9 @@ export function ModelSelector({
               <ListBox className={comboBoxListBoxClassName}>
                 <ListBox.Section>
                   <Header className="text-muted">
-                    {t(I18nKey.MODEL_SELECTOR$VERIFIED)}
+                    {useLiveList
+                      ? "From endpoint"
+                      : t(I18nKey.MODEL_SELECTOR$VERIFIED)}
                   </Header>
                   {verifiedModels.map((model) => (
                     <ListBox.Item
@@ -437,7 +474,13 @@ export function ModelSelector({
         </div>
         {modelsError && (
           <p data-testid="models-error" className="text-danger text-xs">
-            {t(I18nKey.CONFIGURATION$ERROR_FETCH_MODELS)}
+            {useLiveList
+              ? String(
+                  modelsError instanceof Error
+                    ? modelsError.message
+                    : modelsError,
+                )
+              : t(I18nKey.CONFIGURATION$ERROR_FETCH_MODELS)}
           </p>
         )}
         {selectedProvider === "openhands" && freeModelNames.length > 0 ? (

@@ -6,7 +6,7 @@ import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { ComboboxCaretInline } from "#/ui/combobox-caret";
 import SettingsGearIcon from "#/icons/settings-gear.svg?react";
 import CheckIcon from "#/icons/checkmark.svg?react";
-import { Sparkles } from "lucide-react";
+import { PlugZap, Sparkles } from "lucide-react";
 import RobotIcon from "#/icons/u-robot.svg?react";
 import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
 import { useCloseOnEscape } from "#/hooks/use-close-on-escape";
@@ -23,6 +23,7 @@ import { useFreeModels } from "#/hooks/query/use-free-models";
 import { formatModelPillLabel } from "#/utils/format-model-name";
 import { useModelCatalogWarning } from "#/hooks/use-model-catalog-warning";
 import { ModelCatalogWarning } from "#/components/shared/model-catalog-warning";
+import { ExternalApiModal } from "#/components/features/settings/llm-profiles/external-api-modal";
 
 const PROFILE_LABEL_MAX_CHARS = 18;
 
@@ -38,6 +39,7 @@ interface ChatInputLlmProfileMenuContentProps {
   settingsLinkClassName?: string;
   settingsIconClassName?: string;
   onAddProfileToConversation?: () => void;
+  onAddExternalApi?: () => void;
 }
 
 /**
@@ -52,6 +54,7 @@ export function ChatInputLlmProfileMenuContent({
   settingsLinkClassName,
   settingsIconClassName,
   onAddProfileToConversation,
+  onAddExternalApi,
 }: ChatInputLlmProfileMenuContentProps) {
   const { t } = useTranslation("openhands");
   const freeModels = useFreeModels();
@@ -179,10 +182,34 @@ export function ChatInputLlmProfileMenuContent({
           </ContextMenuListItem>
         </li>
       )}
+      {onAddExternalApi &&
+        !onAddProfileToConversation &&
+        (showProfileList || readOnlyProfileName) && (
+          <Divider inset={dividerInset} />
+        )}
+      {onAddExternalApi && (
+        <li className="text-sm">
+          <ContextMenuListItem
+            testId="chat-input-add-external-api"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onClose();
+              onAddExternalApi();
+            }}
+          >
+            <span className="flex items-center gap-2">
+              <PlugZap className="size-4 shrink-0" aria-hidden />
+              <span>{t(I18nKey.EXTERNAL_API$MENU_ITEM)}</span>
+            </span>
+          </ContextMenuListItem>
+        </li>
+      )}
       {showSettingsLink &&
         (showProfileList ||
           readOnlyProfileName ||
-          onAddProfileToConversation) && <Divider inset={dividerInset} />}
+          onAddProfileToConversation ||
+          Boolean(onAddExternalApi)) && <Divider inset={dividerInset} />}
       {showSettingsLink && (
         <li className="text-sm">
           <NavigationLink
@@ -212,6 +239,7 @@ interface ChatInputHomeProfilesMenuContentProps {
   currentLlmProfileName: string | null;
   currentLlmProfileModel: string | null;
   selectLlmProfile: (profileName: string) => void;
+  onAddExternalApi?: () => void;
   onClose: () => void;
 }
 
@@ -229,6 +257,7 @@ function ChatInputHomeProfilesMenuContent({
   currentLlmProfileName,
   currentLlmProfileModel,
   selectLlmProfile,
+  onAddExternalApi,
   onClose,
 }: ChatInputHomeProfilesMenuContentProps) {
   const { t } = useTranslation("openhands");
@@ -360,6 +389,27 @@ function ChatInputHomeProfilesMenuContent({
           )}
         </div>
       </li>
+      {onAddExternalApi && (
+        <>
+          <Divider />
+          <li className="text-sm">
+            <ContextMenuListItem
+              testId="chat-input-add-external-api"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onClose();
+                onAddExternalApi();
+              }}
+            >
+              <span className="flex items-center gap-2">
+                <PlugZap className="size-4 shrink-0" aria-hidden />
+                <span>{t(I18nKey.EXTERNAL_API$MENU_ITEM)}</span>
+              </span>
+            </ContextMenuListItem>
+          </li>
+        </>
+      )}
       {showSettingsLink && (
         <>
           <Divider />
@@ -400,6 +450,11 @@ export function ChatInputLlmProfilePicker({
   const agentProfileState = useChatInputProfileState();
   const isModelUnlisted = useModelCatalogWarning();
   const [isPopoverOpen, setIsPopoverOpen] = React.useState(false);
+  const [isExternalApiOpen, setIsExternalApiOpen] = React.useState(false);
+  const openExternalApiModal = React.useCallback(() => {
+    setIsPopoverOpen(false);
+    setIsExternalApiOpen(true);
+  }, []);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const [popoverMaxHeight, setPopoverMaxHeight] = React.useState<number>();
   const popoverRef = useClickOutsideElement<HTMLUListElement>(
@@ -515,16 +570,24 @@ export function ChatInputLlmProfilePicker({
               currentLlmProfileName={currentProfileName}
               currentLlmProfileModel={currentProfileModel}
               selectLlmProfile={selectProfile}
+              onAddExternalApi={openExternalApiModal}
               onClose={() => setIsPopoverOpen(false)}
             />
           ) : (
             <ChatInputLlmProfileMenuContent
               onClose={() => setIsPopoverOpen(false)}
               onAddProfileToConversation={onAddProfileToConversation}
+              onAddExternalApi={openExternalApiModal}
             />
           )}
         </ContextMenu>
       )}
+
+      <ExternalApiModal
+        isOpen={isExternalApiOpen}
+        onClose={() => setIsExternalApiOpen(false)}
+        onCreated={selectProfile}
+      />
     </div>
   );
 }

@@ -93,6 +93,38 @@ describe("createAgentServerQueryClient", () => {
     },
   );
 
+  it("keeps cached content quietly when a refresh times out (SDK timeout wrapper)", async () => {
+    const toastSpy = vi.spyOn(ToastHandlers, "displayErrorToast");
+    const client = createAgentServerQueryClient();
+    const queryKey = ["refresh", "timeout"];
+    const original = { title: "Existing conversation" };
+    client.setQueryData(queryKey, original);
+
+    // The shape the typescript-client throws when its 60s abort fires: a
+    // plain Error wrapping the signal's TimeoutError as cause. Before this
+    // classification existed, a slow tunnel mid-chat popped a hard
+    // "Disconnected" toast over cached content that was perfectly usable.
+    const timeoutError = new Error("Request timeout after 60000ms", {
+      cause: Object.assign(new Error("The operation timed out"), {
+        name: "TimeoutError",
+      }),
+    });
+
+    await expect(
+      client.fetchQuery({
+        queryKey,
+        queryFn: async () => {
+          throw timeoutError;
+        },
+        retry: false,
+        staleTime: 0,
+      }),
+    ).rejects.toBe(timeoutError);
+    expect(toastSpy).not.toHaveBeenCalled();
+    expect(client.getQueryData(queryKey)).toEqual(original);
+    client.clear();
+  });
+
   it("does not show raw 401 toasts while the active cloud backend is logged out", async () => {
     const toastSpy = vi.spyOn(ToastHandlers, "displayErrorToast");
     const backend = {

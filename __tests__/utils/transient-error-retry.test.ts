@@ -31,6 +31,20 @@ describe("transient request retry", () => {
     new AxiosError("unavailable", undefined, undefined, undefined, {
       status: 503,
     } as never),
+    // Status 0: no HTTP response ever arrived (tunnel/proxy reset).
+    new HttpError(0, "", null),
+    // The SDK wraps its own client-side timeout like this; a stalled tunnel
+    // mid-chat must retry quietly instead of reading as a hard disconnect.
+    new Error("Request timeout after 60000ms", {
+      cause: Object.assign(new Error("The operation timed out"), {
+        name: "TimeoutError",
+      }),
+    }),
+    new Error("Request timeout after 60000ms", {
+      cause: Object.assign(new Error("The user aborted a request."), {
+        name: "AbortError",
+      }),
+    }),
   ])("retries transport failures", (error) => {
     expect(retryTransientRequest(0, error)).toBe(true);
   });
@@ -38,6 +52,16 @@ describe("transient request retry", () => {
     expect(retryTransientRequest(0, new Error("invalid response"))).toBe(false);
     expect(
       retryTransientRequest(0, new AxiosError("canceled", "ERR_CANCELED")),
+    ).toBe(false);
+    // A caller-owned abort surfaces raw (name on the error itself, no
+    // wrapper) — that is a deliberate cancel, not a timeout.
+    expect(
+      retryTransientRequest(
+        0,
+        Object.assign(new Error("The user aborted a request."), {
+          name: "AbortError",
+        }),
+      ),
     ).toBe(false);
   });
 });

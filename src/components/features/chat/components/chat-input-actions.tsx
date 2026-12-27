@@ -9,6 +9,7 @@ import {
   ChatInputLlmProfilePicker,
   ChatInputLlmProfileMenuContent,
 } from "./chat-input-llm-profile-picker";
+import { ExternalApiModal } from "#/components/features/settings/llm-profiles/external-api-modal";
 import { resolvePickerKind } from "./resolve-picker-kind";
 import { ChatAddFileButton } from "../chat-add-file-button";
 import { ChatSendButton } from "../chat-send-button";
@@ -139,6 +140,7 @@ export function ChatInputActions({
   }>();
   const [configurationSection, setConfigurationSection] =
     React.useState<ConversationConfigurationSection | null>(null);
+  const [isExternalApiOpen, setIsExternalApiOpen] = React.useState(false);
 
   const canAddConfiguration =
     !!conversationId &&
@@ -372,6 +374,13 @@ export function ChatInputActions({
     setIsOverflowOpen(false);
   };
 
+  // The overflow submenu closes before the modal opens so the menu's own
+  // click-outside/escape handlers never fire against the dialog.
+  const openExternalApiModal = () => {
+    closeOverflowMenus();
+    setIsExternalApiOpen(true);
+  };
+
   // Shared styling for the settings link inside the overflow submenu content.
   const overflowSettingsLinkClassName = cn(
     "group",
@@ -541,6 +550,7 @@ export function ChatInputActions({
                       ? openAddProfileToConversation
                       : undefined
                   }
+                  onAddExternalApi={openExternalApiModal}
                 />
               )}
             </ContextMenu>
@@ -693,6 +703,11 @@ export function ChatInputActions({
             />
           </React.Suspense>
         )}
+      <ExternalApiModal
+        isOpen={isExternalApiOpen}
+        onClose={() => setIsExternalApiOpen(false)}
+        onCreated={llmProfileState.selectProfile}
+      />
     </div>
   );
 }

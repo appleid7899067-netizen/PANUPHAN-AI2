@@ -1,35 +1,34 @@
 import React from "react";
-import { useTranslation } from "react-i18next";
-import novaLogo from "#/assets/branding/nova-logo.png";
-import { BRAND } from "#/constants/brand";
-import { MAIN_BOT } from "#/constants/bot";
-import { I18nKey } from "#/i18n/declaration";
+import panuphanPoster from "#/assets/branding/panuphan-cockpit.webp";
 
 const SEEN_KEY = "panu-boot-splash-seen";
-const HOLD_MS = 1200;
-const FADE_MS = 500;
+// The artwork also backs the app itself, so a short beat is enough to hand
+// over without the user waiting on an animation.
+const HOLD_MS = 650;
+const FADE_MS = 300;
 
 type Phase = "visible" | "fading" | "gone";
 
-function initialPhase(): Phase {
-  if (typeof window === "undefined") return "gone";
-  return window.sessionStorage.getItem(SEEN_KEY) ? "gone" : "visible";
-}
-
 /**
- * Branded intro shown while the app boots. The native launch theme paints the
- * same mark, so this only bridges the gap between the WebView's first paint and
- * the app's first screen; it appears once per session and removes itself so it
- * never blocks clicks.
+ * Branded intro shown while the app boots: the PANUPHAN AI poster fills the
+ * screen edge to edge, so the first paint of the app is the artwork itself.
+ * It appears once per session and removes itself so it never blocks clicks.
+ *
+ * The first render is always empty so the server markup and the hydrating
+ * client agree; the session check happens after mount.
  */
 export function BootSplash() {
-  const { t } = useTranslation("openhands");
-  const [phase, setPhase] = React.useState<Phase>(initialPhase);
+  const [phase, setPhase] = React.useState<Phase>("gone");
+  const started = React.useRef(false);
 
   React.useEffect(() => {
-    if (phase === "gone") return;
+    if (!started.current) {
+      if (window.sessionStorage.getItem(SEEN_KEY)) return;
+      window.sessionStorage.setItem(SEEN_KEY, "1");
+      started.current = true;
+    }
 
-    window.sessionStorage.setItem(SEEN_KEY, "1");
+    setPhase("visible");
     const fade = window.setTimeout(() => setPhase("fading"), HOLD_MS);
     const done = window.setTimeout(() => setPhase("gone"), HOLD_MS + FADE_MS);
 
@@ -37,7 +36,6 @@ export function BootSplash() {
       window.clearTimeout(fade);
       window.clearTimeout(done);
     };
-    // Runs once: later phase changes are driven by the timers above.
   }, []);
 
   if (phase === "gone") return null;
@@ -46,41 +44,18 @@ export function BootSplash() {
     <div
       data-testid="boot-splash"
       aria-hidden
-      className={`pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-canvas-base transition-opacity duration-500 ${
+      className={`pointer-events-none fixed inset-0 z-50 overflow-hidden bg-poster-backdrop transition-opacity duration-300 motion-reduce:transition-none ${
         phase === "fading" ? "opacity-0" : "opacity-100"
       }`}
     >
-      <div className="relative flex items-center justify-center">
-        <div className="absolute size-40 rounded-full bg-surface-raised/40 blur-2xl sm:size-56" />
-        <img
-          data-testid="boot-splash-mark"
-          src={novaLogo}
-          alt=""
-          aria-hidden
-          className="relative size-24 sm:size-28"
-        />
-      </div>
-
-      <div className="flex flex-col items-center gap-2 px-8 text-center">
-        <span className="text-xs font-semibold uppercase tracking-widest text-text-tertiary">
-          {BRAND.name}
-        </span>
-        <span className="text-3xl font-semibold tracking-tight text-content sm:text-4xl">
-          {MAIN_BOT.name}
-        </span>
-        <span className="max-w-xs text-balance text-sm text-text-tertiary">
-          {t(I18nKey.BOOT$TAGLINE)}
-        </span>
-      </div>
-
-      <div className="flex flex-col items-center gap-3">
-        <div className="h-1 w-44 overflow-hidden rounded-full bg-white/10">
-          <div className="h-full w-full animate-pulse rounded-full bg-content/60" />
-        </div>
-        <span className="text-xs text-text-tertiary">
-          {t(I18nKey.HOME$LOADING)}
-        </span>
-      </div>
+      <img
+        data-testid="boot-splash-mark"
+        src={panuphanPoster}
+        alt=""
+        aria-hidden
+        fetchPriority="high"
+        className="absolute inset-0 size-full object-cover object-center"
+      />
     </div>
   );
 }

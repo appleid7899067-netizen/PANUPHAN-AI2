@@ -52,7 +52,7 @@
 
   /* Preserve existing absolute control geometry, independent of root font size. */
   --radius-pill: 100px;
-  --radius-composer: 15px;
+  --radius-composer: 26px;
   --radius-file-action: 7px;
   --radius-facet-control: 3px;
   --radius-sparkline-bar: 1px;
@@ -194,6 +194,7 @@
   --color-cool-grey-925: var(--cool-grey-925);
   --color-cool-grey-950: var(--cool-grey-950);
   --color-cool-grey-975: var(--cool-grey-975);
+  --color-poster-backdrop: var(--poster-backdrop);
   --animate-chat-status-pulse: pulse 1.2s ease-in-out infinite;
 }
 

@@ -8,29 +8,26 @@ export function HomeHeaderTitle() {
   const { t } = useTranslation("openhands");
 
   return (
-    <div className="flex w-full flex-col items-center gap-2 py-2">
+    <div className="flex w-full flex-col items-center gap-3 py-2">
       <div
         data-testid="home-bot-identity"
-        className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1 pl-2 pr-3"
+        className="flex items-center gap-2 text-content"
       >
-        <NovaMark width={16} height={16} aria-hidden className="shrink-0" />
-        <span className="text-sm font-semibold text-content">
+        <NovaMark width={28} height={28} aria-hidden className="shrink-0" />
+        <span className="text-base font-semibold tracking-tight">
           {MAIN_BOT.name}
         </span>
       </div>
-      <p
-        data-testid="home-bot-greeting"
-        className="max-w-xl text-balance text-center text-sm text-text-tertiary"
-      >
-        {t(I18nKey.BOT$PANU_AI_GREETING)}
-      </p>
-      <Typography.H1 className="w-full text-center leading-normal">
+      <Typography.H1 className="w-full text-center leading-tight tracking-tight">
         {t(I18nKey.HOME$WHAT_TO_WORK_ON)}
       </Typography.H1>
       <p
-        data-testid="home-header-subtitle"
-        className="text-center text-text-tertiary"
+        data-testid="home-bot-greeting"
+        className="max-w-lg text-balance text-center text-sm leading-relaxed text-text-dim"
       >
+        {t(I18nKey.BOT$PANU_AI_GREETING)}
+      </p>
+      <p data-testid="home-header-subtitle" className="sr-only">
         {t(I18nKey.HOME$ENGINEERING_TASKS_SUBHEADER)}
       </p>
     </div>

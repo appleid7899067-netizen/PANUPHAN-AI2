@@ -388,7 +388,8 @@ export function LlmSettingsScreen({
       };
 
       const handleTestConnection = async () => {
-        if (isDisabled || connectionTest.isRunning || !modelValue.trim()) return;
+        if (isDisabled || connectionTest.isRunning || !modelValue.trim())
+          return;
         setConnectionTest({ isRunning: true, result: null });
         try {
           const result = await testLlmConnection({
@@ -447,7 +448,6 @@ export function LlmSettingsScreen({
                     : "text-xs text-feedback-error"
                 }
               >
-                {/* eslint-disable-next-line i18next/no-literal-string -- status glyph, not translatable */}
                 {result.ok ? "✅ " : "❌ "}
                 {summary}
               </p>
@@ -560,7 +560,7 @@ export function LlmSettingsScreen({
                         focusApiKeyInput(nextModel);
                       }
                     }}
-                    wrapperClassName="!flex-col !gap-6"
+                    wrapperClassName="!gap-4"
                     isDisabled={isDisabled}
                   />
 

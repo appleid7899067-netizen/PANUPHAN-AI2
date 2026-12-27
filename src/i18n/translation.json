@@ -2052,7 +2052,7 @@
     "th": "URL"
   },
   "HOME$WHAT_TO_WORK_ON": {
-    "en": "What should PANU AI build for you today?",
+    "en": "What do you want to know?",
     "ja": "何に取り組みますか？",
     "zh-CN": "你想处理什么工作？",
     "zh-TW": "你想處理什麼工作？",
@@ -2068,7 +2068,7 @@
     "uk": "Над чим ви хочете працювати?",
     "ca": "En què vols treballar?",
     "id": "Apa yang ingin Anda kerjakan?",
-    "th": "วันนี้อยากให้ PANU AI สร้างอะไรให้คุณ?"
+    "th": "อยากรู้เรื่องอะไรดี?"
   },
   "HOME$ENGINEERING_TASKS_SUBHEADER": {
     "en": "PANU AI investigates, implements, debugs, tests, reviews, and automates your codebase end to end — so you can focus on the big picture.",
@@ -17651,7 +17651,7 @@
     "th": "กำลังสร้างรันไทม์..."
   },
   "SUGGESTIONS$WHAT_TO_BUILD": {
-    "en": "What great thing should PANU AI build?",
+    "en": "Ask anything",
     "ja": "何を開発しますか？",
     "zh-CN": "你想要构建什么？",
     "zh-TW": "你想要建構什麼？",
@@ -17667,7 +17667,7 @@
     "uk": "Що ви хочете побудувати?",
     "ca": "Què vols construir?",
     "id": "Apa yang ingin Anda bangun?",
-    "th": "อยากให้ PANU AI สร้างอะไรที่ยิ่งใหญ่ให้คุณ?"
+    "th": "ถามอะไรก็ได้"
   },
   "BUTTON$EXPORT_CONVERSATION": {
     "en": "Export Conversation",

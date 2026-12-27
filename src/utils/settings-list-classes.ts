@@ -1,20 +1,15 @@
 import { cn } from "#/utils/utils";
 import {
-  formControlRadiusClassName,
   formControlSurfaceClassName,
   formControlTransitionClassName,
 } from "#/utils/form-control-classes";
 
-/** 48px row height — taller than form controls for settings list/table rows. */
-export const settingsListRowHeightClassName = "h-12 min-h-12";
+/** 56px row height — taller than form controls for settings list/table rows. */
+export const settingsListRowHeightClassName = "h-14 min-h-14";
 
-/** Bordered list shell shared by secrets, LLM profiles, and similar settings tables. */
-export const settingsListContainerClassName = cn(
-  "border border-border",
-  formControlRadiusClassName,
-  formControlSurfaceClassName,
-  "overflow-hidden",
-);
+/** Hairline panel shared by secrets, LLM profiles, and similar settings tables. */
+export const settingsListContainerClassName =
+  "overflow-hidden rounded-2xl border border-border-subtle bg-base-secondary/40";
 
 /** Scrollable variant for long settings lists (e.g. secrets). */
 export const settingsListScrollContainerClassName = cn(
@@ -22,7 +17,7 @@ export const settingsListScrollContainerClassName = cn(
   "overflow-auto settings-list-height",
 );
 
-export const settingsListDividerClassName = "divide-y divide-border";
+export const settingsListDividerClassName = "divide-y divide-border-subtle";
 
 /** Interactive row hover on dark list surfaces (base-secondary). */
 export const settingsListRowHoverClassName = "hover:bg-interactive-hover-low";

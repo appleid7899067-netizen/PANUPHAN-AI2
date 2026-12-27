@@ -52,6 +52,7 @@ import { QUERY_KEYS } from "#/hooks/query/query-keys";
 import { AgentServerUIRoot } from "#/components/providers";
 import { TelemetryConsentBanner } from "#/components/features/analytics/telemetry-consent-banner";
 import { BootSplash } from "#/components/features/boot/boot-splash";
+import panuphanPoster from "#/assets/branding/panuphan-cockpit.webp";
 import { buildAgentCanvasPath } from "#/utils/base-path";
 import { applyAppearance } from "#/utils/appearance";
 import { resetAndroidLocalSettings } from "#/utils/android-settings-migration";
@@ -119,6 +120,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
         />
         <Meta />
         <Links />
+        {/* The launch poster is the first thing the app paints; start the
+            download before the bundle asks for it. */}
+        <link
+          rel="preload"
+          as="image"
+          href={panuphanPoster}
+          fetchPriority="high"
+        />
         <script
           dangerouslySetInnerHTML={{ __html: COLOR_THEME_BOOTSTRAP_SCRIPT }}
         />
@@ -333,15 +342,6 @@ export const links: LinksFunction = () => [
   {
     rel: "manifest",
     href: buildAgentCanvasPath("/site.webmanifest"),
-  },
-  {
-    rel: "preconnect",
-    href: "https://fonts.googleapis.com",
-  },
-  {
-    rel: "preconnect",
-    href: "https://fonts.gstatic.com",
-    crossOrigin: "anonymous",
   },
 ];
 

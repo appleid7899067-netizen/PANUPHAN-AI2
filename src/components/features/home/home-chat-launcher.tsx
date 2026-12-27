@@ -773,7 +773,7 @@ export function HomeChatLauncher() {
           data-testid="home-composer-actions"
           aria-disabled={isAutomateMode}
           className={cn(
-            "flex items-center justify-start gap-2",
+            "flex items-center justify-center gap-2",
             activeLaunch && "hidden",
             isAutomateMode && "pointer-events-none opacity-40",
           )}

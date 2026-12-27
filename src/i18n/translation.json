@@ -28404,6 +28404,25 @@
     "id": "Memeriksa…",
     "th": "กำลังตรวจสอบ…"
   },
+  "ONBOARDING$PROGRESS_LABEL": {
+    "en": "Setup progress: step {{current}} of {{total}}",
+    "ja": "セットアップの進行状況: {{total}} ステップ中 {{current}}",
+    "zh-CN": "设置进度：第 {{current}} 步，共 {{total}} 步",
+    "zh-TW": "設定進度：第 {{current}} 步，共 {{total}} 步",
+    "ko-KR": "설정 진행 상황: {{total}}단계 중 {{current}}단계",
+    "no": "Fremdrift for oppsettet: steg {{current}} av {{total}}",
+    "ar": "تقدم الإعداد: الخطوة {{current}} من {{total}}",
+    "de": "Fortschritt der Einrichtung: Schritt {{current}} von {{total}}",
+    "fr": "Progression de la configuration : étape {{current}} sur {{total}}",
+    "it": "Avanzamento della configurazione: passaggio {{current}} di {{total}}",
+    "pt": "Progresso da configuração: etapa {{current}} de {{total}}",
+    "es": "Progreso de la configuración: paso {{current}} de {{total}}",
+    "ca": "Progrés de la configuració: pas {{current}} de {{total}}",
+    "tr": "Kurulum ilerlemesi: {{total}} adımdan {{current}}. adım",
+    "uk": "Перебіг налаштування: крок {{current}} з {{total}}",
+    "id": "Kemajuan penyiapan: langkah {{current}} dari {{total}}",
+    "th": "ความคืบหน้าการตั้งค่า: ขั้นที่ {{current}} จาก {{total}}"
+  },
   "ONBOARDING$LLM_TITLE": {
     "en": "Set up your LLM",
     "ja": "LLM を設定",
@@ -56754,6 +56773,21 @@
   },
   "SETTINGS$SIMPLE_MODE": {
     "en": "Simple mode (only the essentials)",
-    "th": "โหมดง่าย (เฉพาะสิ่งจำเป็น)"
+    "th": "โหมดง่าย (เฉพาะสิ่งจำเป็น)",
+    "ja": "シンプルモード（必要な機能のみ）",
+    "zh-CN": "简单模式（仅保留必要功能）",
+    "zh-TW": "簡單模式（僅保留必要功能）",
+    "ko-KR": "간단 모드(필수 기능만)",
+    "no": "Enkel modus (bare det viktigste)",
+    "ar": "الوضع المبسّط (الأساسيات فقط)",
+    "de": "Einfacher Modus (nur das Wesentliche)",
+    "fr": "Mode simple (l'essentiel uniquement)",
+    "it": "Modalità semplice (solo l'essenziale)",
+    "pt": "Modo simples (apenas o essencial)",
+    "es": "Modo simple (solo lo esencial)",
+    "ca": "Mode simple (només l'essencial)",
+    "tr": "Basit mod (yalnızca temel öğeler)",
+    "uk": "Простий режим (лише найнеобхідніше)",
+    "id": "Mode sederhana (hanya yang penting)"
   }
 }

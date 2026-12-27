@@ -976,6 +976,18 @@ describe("Sidebar", () => {
       expect(screen.getByTestId("sidebar-dashboard-link")).toBeInTheDocument();
     });
 
+    it("always shows a labelled Settings entry in the expanded footer", () => {
+      enableSimpleMode();
+      const { navigate } = renderSidebar("/conversations");
+
+      const settingsLink = screen.getByTestId("sidebar-settings-link");
+      expect(settingsLink).toBeInTheDocument();
+      expect(settingsLink).toHaveTextContent("Settings");
+
+      fireEvent.click(settingsLink);
+      expect(navigate).toHaveBeenCalledWith("/settings", { replace: false });
+    });
+
     it("does not open the command menu from the keyboard shortcut", () => {
       enableSimpleMode();
       renderSidebar("/conversations");

@@ -1,7 +1,9 @@
 # PANUPHAN AI landing page (static)
 
-หน้า landing ภาษาไทยของ PANUPHAN AI แบบ static ล้วน ๆ ไม่มี build step
-และไม่มี external request — ย้ายมาจากโปรเจกต์ v0 แยกต่างหาก
+หน้า landing ภาษาไทยของ PANUPHAN AI แบบ static ไม่มี build step —
+การโหลดจากภายนอกมีเพียงฟอนต์ Kanit จาก Google Fonts CDN
+(ถ้าโหลดไม่ได้จะ fall back เป็นฟอนต์ระบบภาษาไทยโดยอัตโนมัติ)
+ย้ายมาจากโปรเจกต์ v0 แยกต่างหาก
 (`untitled-one-olive.vercel.app`) ให้ดูแลใน repo เดียวกับตัวแอพ
 copy, ลิงก์ และภาพหน้าจอจะได้ตรวจรีวิวพร้อมกัน และแก้ข้อมูลอย่างเวอร์ชัน
 หรือลิงก์ GitHub ให้ตรงกับแอพที่ deploy จริงได้เสมอ

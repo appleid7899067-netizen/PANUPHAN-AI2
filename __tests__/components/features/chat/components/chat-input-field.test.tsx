@@ -130,17 +130,19 @@ describe("context-window-ring", () => {
 
   const HOVER_ALPHA = 0.1;
 
-  function channels(hex: string): [number, number, number] {
-    const h = hex.replace("#", "");
-    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as [
-      number,
-      number,
-      number,
-    ];
+  function channels(color: string): [number, number, number, number] {
+    const rgb = /rgba?\(([^)]+)\)/i.exec(color);
+    if (rgb) {
+      const [r, g, b, a = "1"] = rgb[1].split(",").map((part) => part.trim());
+      return [Number(r), Number(g), Number(b), Number(a)];
+    }
+    const h = color.replace("#", "");
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    return [r, g, b, 1];
   }
 
-  function relativeLuminance(hex: string): number {
-    const [r, g, b] = channels(hex).map((channel) => {
+  function relativeLuminance(color: string): number {
+    const [r, g, b] = channels(color).map((channel) => {
       const c = channel / 255;
       return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
     });
@@ -156,8 +158,8 @@ describe("context-window-ring", () => {
 
   /** Composite a translucent overlay onto an opaque backdrop. */
   function composite(overlay: string, backdrop: string, alpha: number): string {
-    const o = channels(overlay);
-    const b = channels(backdrop);
+    const o = channels(overlay).slice(0, 3);
+    const b = channels(backdrop).slice(0, 3);
     return `#${o
       .map((channel, i) =>
         Math.round(alpha * channel + (1 - alpha) * b[i])
@@ -165,6 +167,21 @@ describe("context-window-ring", () => {
           .padStart(2, "0"),
       )
       .join("")}`.toUpperCase();
+  }
+
+  /**
+   * Glass themes keep their surfaces translucent so the wallpaper reads through,
+   * so their contrast only means something once the surface sits on the page.
+   * Flatten such colours over the theme's opaque canvas before measuring.
+   */
+  function flatten(color: string, canvas: string): string {
+    const [r, g, b, a] = channels(color);
+    if (a >= 1) return color;
+    const backdrop = channels(canvas);
+    const blended = [r, g, b].map((channel, i) =>
+      Math.round(a * channel + (1 - a) * backdrop[i]),
+    );
+    return `#${blended.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
   }
 
   describe("ContextWindowRing", () => {
@@ -180,11 +197,16 @@ describe("context-window-ring", () => {
     describe.each(Object.entries(COLOR_THEMES))(
       "contrast under the %s palette",
       (_key, theme) => {
-        const surface =
-          theme.tokens?.["--oh-surface"] ?? theme.scale[SURFACE_STOP];
-        const arc =
+        const canvas = theme.appearance === "light" ? "#FFFFFF" : "#000000";
+        const surface = flatten(
+          theme.tokens?.["--oh-surface"] ?? theme.scale[SURFACE_STOP],
+          canvas,
+        );
+        const arc = flatten(
           theme.tokens?.["--oh-context-window-foreground"] ??
-          theme.scale[FOREGROUND_STOP];
+            theme.scale[FOREGROUND_STOP],
+          canvas,
+        );
         const alpha =
           Number.parseFloat(
             theme.tokens?.["--oh-context-window-track-weight"] ??

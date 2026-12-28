@@ -56,3 +56,6 @@ build-mobile/
 android/keystore.properties
 *.jks
 *.keystore
+
+# Agent mail credentials and its mount points
+docker/agent-mail-data/

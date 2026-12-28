@@ -422,16 +422,21 @@ def _check_auth():
     if not _is_password_enabled():
         return True
     cookie = _get_cookie_token()
-    for token in (cookie, _get_bearer_token(), _get_query_token()):
+    for source, token in (
+        ("cookie", cookie),
+        ("header", _get_bearer_token()),
+        ("query", _get_query_token()),
+    ):
         if _verify_auth_token(token):
             return True
         if _verify_device_token(token):
-            if token == cookie:
+            if source == "cookie":
                 _refresh_auth_cookie(token)
-            elif token:
+            elif source == "query":
                 # A page opened with ?token= (the app's console, a shared
                 # link) must keep its session for the subrequests that
-                # follow: those carry the cookie, not the URL.
+                # follow: those carry the cookie, not the URL. A token sent
+                # in a header stays header-only and never plants a cookie.
                 _set_auth_cookie(token)
             return True
     return False

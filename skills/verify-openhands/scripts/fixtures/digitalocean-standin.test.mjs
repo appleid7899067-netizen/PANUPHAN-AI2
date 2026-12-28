@@ -99,8 +99,9 @@ test("accepts only the placeholder token, so a real one is refused like a wrong 
   );
   const list = await call("GET", "/v2/agents/configs");
   assert.equal(list.status, 200);
+  // The stand-in decodes JSON in the host realm; compare it in this realm.
   assert.deepEqual(
-    list.body.configs.map((c) => [c.id, "manifest" in c]),
+    Array.from(list.body.configs, (c) => [c.id, "manifest" in c]),
     [
       ["cfg_standin", false],
       ["cfg_other", false],

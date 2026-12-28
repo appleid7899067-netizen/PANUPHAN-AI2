@@ -562,6 +562,8 @@ export default defineConfig(({ command, mode }) => {
             exclude: [
               ...configDefaults.exclude,
               "tests",
+              "desktop/**",
+              "mobile/**",
               ...NODE_TEST_SUITES,
               ...FORK_TEST_SUITES,
               "__tests__/vite-config.test.ts",

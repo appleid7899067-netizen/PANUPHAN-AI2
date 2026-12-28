@@ -1,5 +1,7 @@
 """Helpers for parsing Markdown sections in GitHub issue and PR bodies."""
 
+from __future__ import annotations
+
 import re
 from dataclasses import dataclass
 

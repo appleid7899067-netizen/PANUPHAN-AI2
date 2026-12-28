@@ -13,6 +13,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
+from common.brand import APP_NAME
 from common.utils import expand_path
 from common.deployment import is_app_bundled
 
@@ -241,7 +242,7 @@ class AgentRegistry:
             builtin_desc = str(builtin_desc).strip() if builtin_desc is not None else ""
             profile = AgentProfile(
                 id=builtin_id,
-                name=builtin_name or "PANUPHAN AI",
+                name=builtin_name or APP_NAME,
                 description=builtin_desc,
                 workspace=instance_root,
             )

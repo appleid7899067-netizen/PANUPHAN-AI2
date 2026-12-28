@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from agent.guest.contacts import ADMIN, GUEST, MEMBER, Access
+from common.brand import APP_NAME
 from agent.tools.computer import computer_tool
 from agent.tools.computer.activity import Activity
 from agent.tools.computer.computer_tool import Computer
@@ -236,9 +237,12 @@ def test_without_access_asks_macos_once_and_says_where_to_allow_it(mac):
 def test_names_the_app_macos_grants_access_to(mac, monkeypatch):
     mac.granted = False
     monkeypatch.setattr(computer_tool, "is_desktop", lambda: True)
-    assert "turn on CowAgent in" in _tool().execute({"action": "screen"}).result
+    assert f"turn on {APP_NAME} in" in _tool().execute({"action": "screen"}).result
     monkeypatch.setattr(computer_tool, "is_desktop", lambda: False)
-    assert "turn on the terminal app CowAgent runs in" in _tool().execute({"action": "screen"}).result
+    assert (
+        f"turn on the terminal app {APP_NAME} runs in"
+        in _tool().execute({"action": "screen"}).result
+    )
     mac.host_app = lambda: "Terminal"
     assert "turn on Terminal in" in _tool().execute({"action": "screen"}).result
 

@@ -1,3 +1,7 @@
+/* The appearance settings offer Thai families (Noto Sans Thai, IBM Plex Sans
+   Thai, Sarabun), so the console has to fetch them; the system stacks stay as
+   the fallback while this request is in flight. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
 @import "./themes/color-theme/definitions/paper/newsreader.css";
 
 :root {

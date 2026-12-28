@@ -172,11 +172,33 @@ export function tokenColor(theme: ColorThemeKey, name: string): Rgba {
   return parseColor(substitute(theme, rawToken(theme, name)));
 }
 
-/** A token that must be opaque (panel surfaces). */
+/** Flatten a translucent color over an opaque backdrop. */
+function flatten([r, g, b, a]: Rgba, backdrop: Rgb): Rgb {
+  if (a === 1) return [r, g, b];
+  return [r, g, b].map((channel, i) =>
+    Math.round(a * channel + (1 - a) * backdrop[i]),
+  ) as Rgb;
+}
+
+const OPAQUE_CANVAS: Record<"dark" | "light", Rgb> = {
+  dark: [0, 0, 0],
+  light: [255, 255, 255],
+};
+
+/**
+ * The page colour, with any translucency resolved against the opaque canvas
+ * behind it. Glass themes keep every surface translucent so a wallpaper reads
+ * through, so a panel only has one measurable colour once it sits on the page
+ * rather than on an arbitrary backdrop.
+ */
+export function pageColor(theme: ColorThemeKey): Rgb {
+  const canvas = OPAQUE_CANVAS[COLOR_THEMES[theme].appearance ?? "dark"];
+  return flatten(tokenColor(theme, "--oh-color-base"), canvas);
+}
+
+/** A panel surface, with any translucency resolved against the page colour. */
 export function surfaceColor(theme: ColorThemeKey, name: string): Rgb {
-  const [r, g, b, a] = tokenColor(theme, name);
-  if (a !== 1) throw new Error(`${theme} ${name} is not opaque`);
-  return [r, g, b];
+  return flatten(tokenColor(theme, name), pageColor(theme));
 }
 
 /**

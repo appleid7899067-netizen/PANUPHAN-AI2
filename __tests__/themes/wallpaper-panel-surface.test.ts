@@ -15,7 +15,9 @@ describe("wallpaper panel surfaces", () => {
     const body = rule![1];
     expect(body).toContain("background-color: color-mix(");
     expect(body).toContain("transparent");
-    expect(body).toMatch(/backdrop-filter:\s*blur\(/);
+    // The blur repainted the full-screen artwork behind every panel and made
+    // scrolling heavy on weak GPUs, so translucency is the whole treatment.
+    expect(body).not.toContain("backdrop-filter");
   });
 
   it("leaves panels opaque when the wallpaper is off", () => {

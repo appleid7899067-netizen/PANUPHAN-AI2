@@ -544,18 +544,10 @@ describe("HomeChatLauncher", () => {
     const activeOption = screen.getByRole("radio", { checked: true });
     const roles = [
       [screen.getByRole("heading", { level: 1 }), "color", "--oh-contrast"],
-      [
-        screen.getByTestId("home-header-subtitle"),
-        "color",
-        "--oh-text-tertiary",
-      ],
+      [screen.getByTestId("home-bot-greeting"), "color", "--oh-text-dim"],
       [activeOption, "color", "--oh-contrast"],
       [screen.getByRole("radio", { checked: false }), "color", "--oh-muted"],
-      [
-        screen.getByRole("radiogroup"),
-        "background-color",
-        "--oh-surface-raised",
-      ],
+      [screen.getByRole("radiogroup"), "border-color", "--oh-border"],
       [activeOption, "background-color", "--oh-interactive-hover"],
       [screen.getByRole("status"), "color", "--oh-text-secondary"],
     ] as const;

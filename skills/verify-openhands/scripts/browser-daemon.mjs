@@ -49,7 +49,17 @@ import {
 } from "./lib/recording.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(here, "../../..");
+// The skill lives in `skills/<name>/scripts` inside the checkout and in
+// `.agents/skills/<name>/scripts` once installed, so the checkout is found by
+// walking up to its package.json instead of counting directories.
+function findRepoRoot(start) {
+  for (let dir = start; dir !== dirname(dir); dir = dirname(dir)) {
+    if (existsSync(join(dir, "package.json"))) return dir;
+  }
+  throw new Error(`No package.json above ${start}`);
+}
+
+const repoRoot = findRepoRoot(here);
 const require = createRequire(join(repoRoot, "package.json"));
 const { chromium } = require("playwright");
 

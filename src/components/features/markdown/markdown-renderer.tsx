@@ -20,6 +20,7 @@ import { blockquote } from "./blockquote";
 import { hr } from "./horizontal-rule";
 import { remarkGithubAlerts } from "./remark-github-alerts";
 import { advanceStableMarkdownBoundary } from "#/utils/split-stable-markdown";
+import { fileUrlToPath } from "#/utils/workspace-image-url";
 import { RevealClock, rehypeFadeInWords } from "./rehype-fade-in-words";
 
 // Build a sanitize schema that extends rehype-sanitize's defaults with a
@@ -92,7 +93,11 @@ export const MARKDOWN_SANITIZE_SCHEMA: Schema = {
   ],
   protocols: {
     ...defaultSchema.protocols,
-    src: ["http", "https"],
+    // `file` survives sanitization only so `urlTransform` below can strip it
+    // to a bare path (agents embed generated images as file:// URLs); the
+    // chat bubble's img renderer then rewrites workspace paths onto the
+    // fileserver. A file:// URL never reaches the DOM as written.
+    src: ["http", "https", "file"],
     // `conversation` is a conversation mention, opened in place by
     // `withConversationMentions`; browsers do not navigate to it.
     href: ["http", "https", "mailto", "tel", "conversation"],
@@ -160,8 +165,15 @@ const htmlRehypePlugins: PluggableList = [
   [rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA],
 ];
 
-const urlTransform = (url: string) =>
-  markdownUrlTransform(url, defaultUrlTransform);
+const urlTransform = (url: string) => {
+  // Agents reference generated images as file:// URLs; browsers cannot load
+  // those from an http(s) page, so reduce them to the filesystem path here
+  // and let the img renderer map workspace paths onto the fileserver.
+  if (/^file:\/\//i.test(url)) {
+    return fileUrlToPath(url);
+  }
+  return markdownUrlTransform(url, defaultUrlTransform);
+};
 
 // Conversation mentions open in place whichever link renderer is in use.
 const standardLink = withConversationMentions(anchor);

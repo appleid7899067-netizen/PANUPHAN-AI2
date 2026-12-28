@@ -597,9 +597,28 @@ export function ChatInterface({
     }
     skippedFiles.forEach((f) => displayErrorToast(f.reason));
 
-    const filePrompt = `${t(I18nKey.CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE)}: ${uploadedFiles.join("\n\n")}`;
+    // Also save the embedded images as workspace files and name them in the
+    // prompt, mirroring sendMessageWithAttachments: agents/models that drop
+    // embedded image blocks can still open the file on disk. Best-effort —
+    // a failed copy never blocks the message, which still carries the
+    // embedded images.
+    let imageFileNames: string[] = [];
+    if (images.length > 0) {
+      try {
+        const imageCopyUpload = await uploadFiles({
+          conversationId: conversationId!,
+          files: images,
+        });
+        imageFileNames = imageCopyUpload.uploaded_files;
+      } catch {
+        imageFileNames = [];
+      }
+    }
+
+    const promptFiles = [...uploadedFiles, ...imageFileNames];
+    const filePrompt = `${t(I18nKey.CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE)}: ${promptFiles.join("\n\n")}`;
     const prompt =
-      uploadedFiles.length > 0 ? `${content}\n\n${filePrompt}` : content;
+      promptFiles.length > 0 ? `${content}\n\n${filePrompt}` : content;
 
     // Enqueue the message into the local pending queue with status "sending"
     // so the user immediately sees it in the chat with a faded treatment. The

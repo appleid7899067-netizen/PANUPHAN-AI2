@@ -69,9 +69,30 @@ export async function sendMessageWithAttachments(options: {
   }
   skippedFiles.forEach((file) => displayErrorToast(file.reason));
 
-  const filePrompt = `${t(I18nKey.CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE)}: ${uploadedFiles.join("\n\n")}`;
+  // Also save the embedded images as workspace files and name them in the
+  // prompt. Embedding alone reaches only agents/models that accept image
+  // content blocks; a file on disk is readable by every agent (native or
+  // ACP), so the agent can always open the picture even when the embedded
+  // copy was dropped. Best-effort: any failure (e.g. a cloud sandbox that
+  // is not ready for uploads yet) just leaves the embedded copy.
+  let imageFileNames: string[] = [];
+  if (imagesToEmbed.length > 0) {
+    try {
+      const imageCopyUpload = await uploadFilesToConversation(
+        conversationId,
+        imagesToEmbed,
+      );
+      assertActiveEnvironment(environment);
+      imageFileNames = imageCopyUpload.uploaded_files;
+    } catch {
+      imageFileNames = [];
+    }
+  }
+
+  const promptFiles = [...uploadedFiles, ...imageFileNames];
+  const filePrompt = `${t(I18nKey.CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE)}: ${promptFiles.join("\n\n")}`;
   const prompt =
-    uploadedFiles.length > 0 ? `${content}\n\n${filePrompt}` : content;
+    promptFiles.length > 0 ? `${content}\n\n${filePrompt}` : content;
 
   const timestamp = new Date().toISOString();
 

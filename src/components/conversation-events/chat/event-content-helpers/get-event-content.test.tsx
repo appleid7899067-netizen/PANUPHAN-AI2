@@ -14,6 +14,7 @@ import type {
 import { SecurityRisk } from "#/types/agent-server/core";
 import type { SkillReadyEvent } from "./create-skill-ready-event";
 import { getEventContent } from "./get-event-content";
+import { ObservationDetailsWithImages } from "./observation-images";
 
 const mocks = vi.hoisted(() => ({
   exists: vi.fn<(key: string) => boolean>(),
@@ -246,6 +247,31 @@ describe("getEventContent detail routing", () => {
 
     expect(getEventContent(event).details).toBe("observation details");
     expect(mocks.getObservationContent).toHaveBeenCalledWith(event);
+  });
+
+  it("wraps observation details to show attached images", () => {
+    const event = createObservationEvent(
+      observationOf("MCPToolObservation", {
+        content: [
+          { type: "text", text: "screenshot taken" },
+          { type: "image", image_urls: ["data:image/png;base64,aaa"] },
+        ],
+      }),
+    );
+
+    const { details } = getEventContent(event);
+
+    expect(isValidElement(details)).toBe(true);
+    if (
+      !isValidElement<{ event: ObservationEvent; children: React.ReactNode }>(
+        details,
+      )
+    ) {
+      throw new Error("Expected observation-images React details");
+    }
+    expect(details.type).toBe(ObservationDetailsWithImages);
+    expect(details.props.event).toBe(event);
+    expect(details.props.children).toBe("observation details");
   });
 
   it("renders task-tracker details through its structured component", () => {

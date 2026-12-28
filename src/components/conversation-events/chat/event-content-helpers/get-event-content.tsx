@@ -28,6 +28,10 @@ import { TaskTrackingObservationContent } from "../task-tracking/task-tracking-o
 import { TaskTrackerObservation } from "#/types/agent-server/core/base/observation";
 import { SkillReadyEvent, isSkillReadyEvent } from "./create-skill-ready-event";
 import { resolveVisualizerBody } from "../../../features/chat/tool-visualizers/dispatcher";
+import {
+  getObservationImageUrls,
+  ObservationDetailsWithImages,
+} from "./observation-images";
 import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
 import {
@@ -344,10 +348,22 @@ export const getEventContent = (
         />
       );
     } else {
-      details =
+      const observationDetails =
         getCanvasUIClientObservationContent(event, correspondingAction) ??
         resolveVisualizerBody(event, correspondingAction) ??
         getObservationContent(event);
+      // Tool results can carry images next to their text (screenshots, MCP
+      // image results); the text pipelines drop those parts, so append them
+      // here or the user never sees what the tool produced. Text-only
+      // observations keep their plain details untouched.
+      details =
+        getObservationImageUrls(event).length > 0 ? (
+          <ObservationDetailsWithImages event={event}>
+            {observationDetails}
+          </ObservationDetailsWithImages>
+        ) : (
+          observationDetails
+        );
     }
   } else if (isUserRejectObservation(event)) {
     // A rejected action never ran, so there is no result to show: keep the

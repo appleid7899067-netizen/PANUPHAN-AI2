@@ -4,6 +4,7 @@ import { cn } from "#/utils/utils";
 import { I18nKey } from "#/i18n/declaration";
 import { MarkdownRenderer } from "../markdown/markdown-renderer";
 import { ChatAnchor, ChatCode, ChatStrong } from "./chat-markdown-path-code";
+import { WorkspaceMarkdownImage } from "./workspace-markdown-image";
 
 const USER_MESSAGE_MAX_LINES = 5;
 const USER_MESSAGE_LENGTH_THRESHOLD = 360;
@@ -16,6 +17,9 @@ export const chatBubbleMarkdownComponents = {
   code: ChatCode,
   a: ChatAnchor,
   strong: ChatStrong,
+  // Agents embed generated images as workspace paths; rewrite them onto the
+  // workspace fileserver so they actually load (see WorkspaceMarkdownImage).
+  img: WorkspaceMarkdownImage,
 };
 
 export function UserMessageBody({

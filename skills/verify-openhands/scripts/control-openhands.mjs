@@ -79,7 +79,7 @@ import {
 
 const here = dirname(fileURLToPath(import.meta.url));
 const skillDir = resolve(here, "..");
-const repoRoot = resolve(here, "../../../..");
+const repoRoot = resolve(here, "../../..");
 const mapDir = join(skillDir, "references", "feature-map");
 const verifyHome = resolve(
   process.env.OH_VERIFY_HOME || join(tmpdir(), "openhands-verify"),

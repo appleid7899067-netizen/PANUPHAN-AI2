@@ -547,7 +547,7 @@ test("launch refuses a run id that already exists or escapes the run home", () =
 });
 
 test("build inputs cover every file the frontend imports from outside src", () => {
-  const repo = resolve(here, "../../../..");
+  const repo = resolve(here, "../../..");
   const covered = (path) =>
     BUILD_INPUTS.some(
       (input) => path === input || path.startsWith(`${input}/`),
@@ -666,7 +666,7 @@ test("the editor port is reserved only when the launcher serves VS Code", () => 
 });
 
 test("this checkout's launcher answers the editor probe, and --vscode opts in", () => {
-  const repo = resolve(here, "../../../..");
+  const repo = resolve(here, "../../..");
   const env = { PATH: process.env.PATH };
   // OH_CANVAS_ENABLE_VSCODE=true serves the editor on main and with #18048.
   assert.deepEqual(
@@ -1318,7 +1318,7 @@ test("map baseline reads the index line, and map affected starts from it by defa
   // The line reads main@<sha>: a commit that is not on main is refused when
   // main is in the clone (a PR branch's HEAD, here), so a pass cannot record
   // its own branch tip by mistake.
-  const repo = resolve(here, "../../../..");
+  const repo = resolve(here, "../../..");
   const mainRef = ["origin/main", "main"].find(
     (r) =>
       spawnSync("git", ["rev-parse", "--verify", "--quiet", r], {
@@ -1807,8 +1807,9 @@ test("the recorder picks MP4 with libx264, else WebM, and finds Playwright's ffm
   const root = mkdtempSync(join(tmpdir(), "pw-browsers-"));
   for (const dir of ["chromium-1194", "ffmpeg-1009", "ffmpeg-1011"])
     mkdirSync(join(root, dir));
+  // readdirSync hands back a host-realm array; compare it in this realm.
   assert.deepEqual(
-    playwrightFfmpegPaths({ PLAYWRIGHT_BROWSERS_PATH: root }, "darwin"),
+    Array.from(playwrightFfmpegPaths({ PLAYWRIGHT_BROWSERS_PATH: root }, "darwin")),
     [
       join(root, "ffmpeg-1011", "ffmpeg-mac"),
       join(root, "ffmpeg-1009", "ffmpeg-mac"),

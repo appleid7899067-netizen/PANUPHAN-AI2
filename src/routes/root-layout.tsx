@@ -16,6 +16,8 @@ import {
 } from "#/components/features/sidebar/sidebar-mobile-nav-context";
 import { SidebarMobileMenuBar } from "#/components/features/sidebar/sidebar-mobile-menu-bar";
 import { LicenseBanner } from "#/components/features/alerts/license-banner";
+import { BackendOfflineBanner } from "#/components/features/backends/backend-offline-banner";
+import { useBackendOfflineReason } from "#/components/features/backends/backend-offline-context";
 import { useSettings } from "#/hooks/query/use-settings";
 import { useEnsureActiveProfile } from "#/hooks/use-ensure-active-profile";
 import { useMigrateDefaultAgentProfile } from "#/hooks/use-migrate-default-agent-profile";
@@ -163,6 +165,7 @@ function MainAppContent() {
   const location = useLocation();
   const { data: settings } = useSettings();
   const config = useConfig();
+  const backendOfflineReason = useBackendOfflineReason();
   const showTitleBarBand = useShowTitleBarBand();
 
   useSyncAutomationTelemetryConsent();
@@ -183,7 +186,10 @@ function MainAppContent() {
   }, [settings?.language]);
   useSyncDocumentLanguage();
 
-  if (config.isLoading) {
+  // Behind a skipped backend gate the config query has no data, so each
+  // refetch reads as loading. Keep the layout: swapping it for the spinner
+  // re-mounts every config reader in it, and each mount refetches again.
+  if (config.isLoading && !backendOfflineReason) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-canvas-base">
         <TitleBarDragRegion />
@@ -214,6 +220,7 @@ function MainAppContent() {
             <MobileNavBackgroundContent>
               {!hideMobileSidebarMenuBar ? <SidebarMobileMenuBar /> : null}
               <LicenseBanner />
+              <BackendOfflineBanner />
               {config.data &&
                 (config.data.maintenance_start_time ||
                   (config.data.faulty_models &&

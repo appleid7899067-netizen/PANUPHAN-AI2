@@ -31,6 +31,7 @@ import {
   setRegisteredBackends,
 } from "#/api/backend-registry/active-store";
 import { SEEDED_DEFAULT_BACKEND_ID } from "#/api/backend-registry/default-backend";
+import { BackendOfflineContext } from "#/components/features/backends/backend-offline-context";
 
 const mockStopConversationMutate = vi.fn();
 vi.mock("#/hooks/mutation/use-unified-stop-conversation", () => ({
@@ -289,6 +290,28 @@ describe("ConversationPanel list loading", () => {
     expect(emptyState).toBeInTheDocument();
   });
 
+  it("shows the empty list, not an endless skeleton, when the app runs without a backend", async () => {
+    // "Skip for now" with no backend configured: the list query never runs,
+    // so it never counts as fetched.
+    setRegisteredBackends([]);
+
+    renderWithProviders(
+      <BackendOfflineContext.Provider value="no-backend">
+        <RouterStub />
+      </BackendOfflineContext.Provider>,
+    );
+
+    expect(
+      await screen.findByText("CONVERSATION$NO_CONVERSATIONS"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("conversation-card-skeleton"),
+    ).not.toBeInTheDocument();
+    expect(
+      AgentServerConversationService.searchConversations,
+    ).not.toHaveBeenCalled();
+  });
+
   it("keeps load more available when the visible list is empty and another page exists", async () => {
     // Client-side filters (archiving, thread scope) can hide every row of the
     // loaded pages. Hiding "Load more" there would strand the remaining
@@ -398,8 +421,7 @@ describe("ConversationPanel list loading", () => {
     // observe the UI while `isFetching` is true — the exact window in
     // which the buggy `isFetching`-gated code flashed the skeleton.
     let resolveRefetch:
-      | ((value: { items: never[]; next_page_id: null }) => void)
-      | undefined;
+      ((value: { items: never[]; next_page_id: null }) => void) | undefined;
     const searchConversationsSpy = vi.spyOn(
       AgentServerConversationService,
       "searchConversations",

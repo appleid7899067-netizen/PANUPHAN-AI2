@@ -96,6 +96,7 @@ import type {
   SandboxWorkspace,
 } from "#/api/conversation-service/agent-server-conversation-service.types";
 import { useTurnIntoProjectCommands } from "#/hooks/mutation/use-turn-into-project";
+import { useBackendOfflineReason } from "#/components/features/backends/backend-offline-context";
 
 interface ConversationPanelProps {
   onClose?: () => void;
@@ -373,6 +374,7 @@ export function ConversationPanel({
     isFetchingNextPage,
     fetchNextPage,
   } = usePaginatedConversations();
+  const backendOfflineReason = useBackendOfflineReason();
   const { workspaces: knownWorkspaces } = useResolvedWorkspaces();
 
   const pendingLaunches = useConversationLaunchStore((state) => state.launches);
@@ -1524,7 +1526,10 @@ export function ConversationPanel({
   // Gate on `isLoading` / `!isFetched` (true only until the first fetch settles),
   // not `isFetching` — the latter flips back to true on every 10s background
   // refetch, causing the skeleton/empty-state to flicker when the list is empty.
-  const showInitialSkeleton = isLoading || !isFetched;
+  // With no backend at all (the user skipped in) the query never runs, so it
+  // never counts as fetched: treat the empty list as settled instead.
+  const listSettled = isFetched || backendOfflineReason === "no-backend";
+  const showInitialSkeleton = isLoading || !listSettled;
   const showPinnedSection =
     !compact && !showInitialSkeleton && pinnedConversations.length > 0;
   const hasVisibleGroups =
@@ -1533,7 +1538,7 @@ export function ConversationPanel({
     displayConversationGroups != null &&
     displayConversationGroups.length > 0;
   const showEmptyState =
-    isFetched &&
+    listSettled &&
     !isLoading &&
     !compact &&
     listIsEffectivelyEmpty &&

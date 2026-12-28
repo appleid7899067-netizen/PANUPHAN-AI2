@@ -5,6 +5,7 @@ import { createRoutesStub } from "react-router";
 import MainApp from "#/routes/root-layout";
 
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
+import { BackendOfflineContext } from "#/components/features/backends/backend-offline-context";
 
 // Hoisted mocks for useIsAuthed and useConfig to allow dynamic control in tests
 const { useIsAuthedMock, useConfigMock } = vi.hoisted(() => ({
@@ -105,5 +106,44 @@ describe("MainApp - Auth refetch behavior", () => {
       expect(rootLayout).toBeInTheDocument();
       expect(settingsPage).toBeInTheDocument();
     });
+  });
+
+  it("keeps the layout mounted while the config refetches behind a skipped backend gate", async () => {
+    // After "Skip for now" with no working backend, every config refetch
+    // (window focus, a newly mounted config reader) puts the failed query back
+    // to loading. Swapping the layout for the full-page spinner re-mounted
+    // those readers, which refetched again — an endless loop.
+    useIsAuthedMock.mockReturnValue({
+      data: true,
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+    });
+    useConfigMock.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(<RouterStub initialEntries={["/"]} />, {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>
+          <ActiveBackendProvider>
+            <BackendOfflineContext.Provider value="no-backend">
+              {children}
+            </BackendOfflineContext.Provider>
+          </ActiveBackendProvider>
+        </QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => {
+      expect(screen.getByTestId("root-layout")).toBeInTheDocument();
+      expect(screen.getByTestId("outlet-content")).toBeInTheDocument();
+    });
+    expect(screen.getByTestId("backend-offline-banner")).toBeInTheDocument();
   });
 });

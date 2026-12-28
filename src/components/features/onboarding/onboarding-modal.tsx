@@ -5,6 +5,7 @@ import { getLockedCloudHost, isSameCloudHost } from "#/api/agent-server-config";
 import { useSidebarOnboardingChecklistDismissed } from "#/components/features/sidebar/use-sidebar-onboarding-checklist-dismissed";
 import NovaMark from "#/assets/branding/nova-mark.svg?react";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
+import { SkipButton } from "#/components/shared/buttons/skip-button";
 import {
   MODAL_MAX_WIDTH_VIEWPORT,
   modalWidthClassName,
@@ -105,6 +106,12 @@ function Slide({ index, currentStep, children }: SlideProps) {
 interface OnboardingModalProps {
   /** Called when the user dismisses the modal (skip / X / launch). */
   onClose: () => void;
+  /**
+   * Called instead of `onClose` when the user leaves without finishing (Skip,
+   * or Close on the last step), for hosts that treat that differently — the
+   * root first-run gate lets a skip into the app even with no backend.
+   */
+  onSkip?: () => void;
   /** Optional slide index for dev preview (`?previewOnboardingStep=`). */
   initialStep?: number;
   /** When true, skip/close does not persist onboarding completion. */
@@ -133,6 +140,7 @@ interface OnboardingModalProps {
  */
 export function OnboardingModal({
   onClose,
+  onSkip,
   initialStep = 0,
   isPreview = false,
 }: OnboardingModalProps) {
@@ -218,6 +226,7 @@ export function OnboardingModal({
 
   const isOpenHands = selectedAgentId === "openhands";
   const hideSkip = currentStep === 0 && getLockedCloudHost() !== null;
+  const showSkip = currentStep < totalSteps - 1 && !hideSkip;
   const goNext = React.useCallback(() => {
     setPhase((prev) => {
       const order = slideOrder;
@@ -301,7 +310,7 @@ export function OnboardingModal({
       totalSteps,
       agent: selectedAgentId,
     });
-    onClose();
+    (onSkip ?? onClose)();
   };
 
   return (
@@ -315,14 +324,20 @@ export function OnboardingModal({
           data-current-step={currentStep}
           data-preview={isPreview ? "true" : undefined}
           className={cn(
-            "flex flex-col gap-6 overflow-hidden rounded-2xl border border-contrast/10 bg-base-secondary shadow-2xl",
+            "relative flex flex-col gap-6 overflow-hidden rounded-2xl border border-contrast/10 bg-base-secondary shadow-2xl",
             modalWidthClassName("lg"),
             MODAL_MAX_WIDTH_VIEWPORT,
             "onboarding-viewport-height",
           )}
         >
           <header className="flex flex-col gap-3 px-7 pt-7 shrink-0">
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-x-2.5 gap-y-1",
+                // Room for the Skip pill pinned to the card's top corner.
+                showSkip && "pr-28",
+              )}
+            >
               <NovaMark width={20} height={20} aria-hidden />
               <span className="text-sm font-semibold tracking-tight text-contrast">
                 {t(I18nKey.BRANDING$NOVAAGENT_NAME)}
@@ -392,18 +407,18 @@ export function OnboardingModal({
               </Slide>
             </div>
           </div>
-        </section>
 
-        {currentStep < totalSteps - 1 && !hideSkip ? (
-          <button
-            type="button"
-            data-testid="onboarding-skip"
-            onClick={handleSkipOrDismiss}
-            className="rounded-md px-3 py-2 text-sm text-muted transition-colors hover:bg-contrast/5 hover:text-contrast cursor-pointer"
-          >
-            {t(I18nKey.ONBOARDING$SKIP)}
-          </button>
-        ) : null}
+          {/* Pinned to the top corner so it is visible from the first screen,
+              but last in DOM order: opening the dialog still focuses the
+              step's own first control, so a stray Enter never skips. */}
+          {showSkip ? (
+            <SkipButton
+              testId="onboarding-skip"
+              onClick={handleSkipOrDismiss}
+              className="absolute right-5 top-6"
+            />
+          ) : null}
+        </section>
 
         {currentPhase === "hello" ? (
           <label className="flex cursor-pointer items-center justify-center gap-2 text-sm text-muted">

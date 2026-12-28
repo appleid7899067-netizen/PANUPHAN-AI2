@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 import { BootSplash } from "#/components/features/boot/boot-splash";
@@ -31,6 +31,23 @@ describe("BootSplash", () => {
     expect(screen.getByTestId("boot-splash")).toHaveClass("opacity-0");
 
     act(() => vi.advanceTimersByTime(300));
+    expect(screen.queryByTestId("boot-splash")).not.toBeInTheDocument();
+  });
+
+  it("lets a tap skip the rest of the intro", () => {
+    renderWithProviders(<BootSplash />);
+
+    fireEvent.click(screen.getByTestId("boot-splash"));
+    expect(screen.getByTestId("boot-splash")).toHaveClass("opacity-0");
+    expect(screen.getByTestId("boot-splash")).toHaveClass(
+      "pointer-events-none",
+    );
+
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.queryByTestId("boot-splash")).not.toBeInTheDocument();
+
+    // The hold timer running out afterwards must not bring it back.
+    act(() => vi.advanceTimersByTime(2_000));
     expect(screen.queryByTestId("boot-splash")).not.toBeInTheDocument();
   });
 

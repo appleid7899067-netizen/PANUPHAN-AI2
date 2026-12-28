@@ -8,7 +8,7 @@ import {
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Children, type ReactElement, type ReactNode } from "react";
+import { Children, useEffect, type ReactElement, type ReactNode } from "react";
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -28,6 +28,9 @@ import {
 import { CLOUD_BACKEND_LOGGED_OUT_ERROR } from "#/hooks/query/use-backends-health";
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import { ONBOARDING_COMPLETED_STORAGE_KEY } from "#/components/features/onboarding/use-onboarding-completion";
+import { useBackendOfflineReason } from "#/components/features/backends/backend-offline-context";
+import { BACKEND_GATE_SKIPPED_STORAGE_KEY } from "#/hooks/use-backend-gate-skip";
+import { useConfig } from "#/hooks/query/use-config";
 
 const rootMocks = vi.hoisted(() => ({
   settings: {
@@ -136,7 +139,13 @@ vi.mock("#/components/features/onboarding/onboarding-modal", async () => {
   const { useNavigation } = await import("#/context/navigation-context");
 
   return {
-    OnboardingModal: ({ onClose }: { onClose: () => void }) => {
+    OnboardingModal: ({
+      onClose,
+      onSkip,
+    }: {
+      onClose: () => void;
+      onSkip?: () => void;
+    }) => {
       const { navigate } = useNavigation();
       return React.createElement(
         "div",
@@ -148,6 +157,15 @@ vi.mock("#/components/features/onboarding/onboarding-modal", async () => {
         React.createElement("div", {
           "data-testid": "onboarding-step-check-backend",
         }),
+        React.createElement(
+          "button",
+          {
+            type: "button",
+            "data-testid": "onboarding-skip",
+            onClick: onSkip ?? onClose,
+          },
+          "Skip for now",
+        ),
         React.createElement(
           "button",
           {
@@ -167,19 +185,37 @@ vi.mock("#/components/features/onboarding/onboarding-modal", async () => {
 
 const ORIGINAL_LOCATION = window.location;
 
+let appOutletMounts = 0;
+
+/**
+ * The routed page. Like the real shell (root layout, sidebar) it reads the
+ * config query, and it reports why it runs without a backend (if it does).
+ */
+function AppOutletProbe() {
+  useConfig();
+  const backendOfflineReason = useBackendOfflineReason();
+  useEffect(() => {
+    appOutletMounts += 1;
+  }, []);
+  return (
+    <div
+      data-testid="app-outlet"
+      data-backend-offline={backendOfflineReason ?? undefined}
+    />
+  );
+}
+
 const RouterStub = createRoutesStub([
   {
     Component: App,
     path: "/",
     children: [
       {
-        Component: () => <div data-testid="app-outlet">app outlet</div>,
+        Component: AppOutletProbe,
         path: "/",
       },
       {
-        Component: () => (
-          <div data-testid="conversation-outlet">conversation outlet</div>
-        ),
+        Component: () => <div data-testid="conversation-outlet" />,
         path: "/conversations/:conversationId",
       },
     ],
@@ -1093,6 +1129,10 @@ describe("App root agent-server availability guard", () => {
     expect(
       screen.getByTestId("manage-backends-reconnect-cloud-login-button"),
     ).toHaveTextContent("Reconnect to Cloud");
+    // A locked deployment only works through its Cloud, so there is no Skip.
+    expect(
+      screen.queryByTestId("manage-backends-skip"),
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId("app-outlet")).not.toBeInTheDocument();
   });
 
@@ -1348,6 +1388,94 @@ describe("App root agent-server availability guard", () => {
       screen.queryByTestId("first-run-onboarding-screen"),
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId("onboarding-modal")).not.toBeInTheDocument();
+  });
+
+  it("lets first-run onboarding Skip into the app when no backend is configured", async () => {
+    // A frontend-only deployment (e.g. static hosting) ships no backend.
+    vi.stubEnv("VITE_SESSION_API_KEY", "");
+    delete (window as unknown as Record<string, unknown>)
+      .__AGENT_CANVAS_SESSION_API_KEY__;
+    window.localStorage.clear();
+    __resetActiveStoreForTests();
+    appOutletMounts = 0;
+
+    await renderApp(["/"]);
+    fireEvent.click(await screen.findByTestId("onboarding-skip"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("app-outlet")).toHaveAttribute(
+        "data-backend-offline",
+        "no-backend",
+      );
+    });
+    // The page's own config observer refetches the failed probe when it
+    // mounts. That refetch must not swap the app back to the boot spinner:
+    // re-mounting the page would refetch again, forever.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(appOutletMounts).toBe(1);
+    expect(screen.getByTestId("app-outlet")).toHaveAttribute(
+      "data-backend-offline",
+      "no-backend",
+    );
+    expect(
+      screen.queryByTestId("agent-server-onboarding-screen"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("manage-backends-modal"),
+    ).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(ONBOARDING_COMPLETED_STORAGE_KEY)).toBe(
+      "1",
+    );
+  });
+
+  it("lets the backend recovery screen Skip into the app and keeps that across reloads", async () => {
+    window.localStorage.setItem(ONBOARDING_COMPLETED_STORAGE_KEY, "1");
+    server.use(http.get("*/server_info", () => HttpResponse.error()));
+    appOutletMounts = 0;
+
+    const { unmount } = await renderApp(["/"]);
+    fireEvent.click(await screen.findByTestId("manage-backends-skip"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("app-outlet")).toHaveAttribute(
+        "data-backend-offline",
+        "unreachable",
+      );
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(appOutletMounts).toBe(1);
+    expect(
+      screen.queryByTestId("manage-backends-modal"),
+    ).not.toBeInTheDocument();
+
+    // Reloading while the backend is still down goes straight to the app.
+    unmount();
+    await renderApp(["/"]);
+    await waitFor(() => {
+      expect(screen.getByTestId("app-outlet")).toHaveAttribute(
+        "data-backend-offline",
+        "unreachable",
+      );
+    });
+    expect(
+      screen.queryByTestId("agent-server-onboarding-screen"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("forgets a Skip once the backend answers, so a later outage shows recovery again", async () => {
+    window.localStorage.setItem(ONBOARDING_COMPLETED_STORAGE_KEY, "1");
+    window.localStorage.setItem(BACKEND_GATE_SKIPPED_STORAGE_KEY, "1");
+
+    await renderApp(["/"]);
+
+    await waitFor(() => {
+      expect(
+        window.localStorage.getItem(BACKEND_GATE_SKIPPED_STORAGE_KEY),
+      ).toBeNull();
+    });
+    expect(screen.getByTestId("app-outlet")).not.toHaveAttribute(
+      "data-backend-offline",
+    );
   });
 });
 

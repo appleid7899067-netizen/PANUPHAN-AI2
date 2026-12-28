@@ -455,6 +455,12 @@ describe("onboarding-preview", () => {
 });
 
 describe("OnboardingProgressBar", () => {
+  it("exposes the current step as an accessible name", () => {
+    render(<OnboardingProgressBar currentStep={1} totalSteps={4} />);
+
+    expect(screen.getByRole("progressbar")).toHaveAccessibleName();
+  });
+
   it("renders one segment per step and marks the current segment", () => {
     render(<OnboardingProgressBar currentStep={1} totalSteps={4} />);
 

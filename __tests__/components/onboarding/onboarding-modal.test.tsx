@@ -382,6 +382,29 @@ describe("OnboardingModal", () => {
     );
   });
 
+  it("keeps only the active slide in the keyboard tab order", async () => {
+    renderModal();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("onboarding-modal")).toHaveAttribute(
+        "data-current-step",
+        "0",
+      ),
+    );
+
+    expect(screen.getByTestId("onboarding-slide-0")).not.toHaveAttribute(
+      "inert",
+    );
+
+    const inactiveSlides = screen
+      .getAllByTestId(/^onboarding-slide-\d+$/)
+      .slice(1);
+    expect(inactiveSlides.length).toBeGreaterThan(0);
+    inactiveSlides.forEach((slide) => {
+      expect(slide).toHaveAttribute("inert");
+    });
+  });
+
   it("skips backend setup when the configured backend is already healthy", async () => {
     renderModal();
 

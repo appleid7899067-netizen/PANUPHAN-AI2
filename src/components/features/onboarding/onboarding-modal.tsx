@@ -86,6 +86,10 @@ function Slide({ index, currentStep, children }: SlideProps) {
       data-testid={`onboarding-slide-${index}`}
       data-active={isActive}
       aria-hidden={!isActive}
+      // `aria-hidden` alone leaves the inactive slide's controls in the
+      // tab order, so keyboard users could focus invisible fields. `inert`
+      // removes the whole subtree from focus and hit testing.
+      inert={!isActive}
       style={
         { "--onboarding-slide-offset": `${offsetPct}%` } as React.CSSProperties
       }

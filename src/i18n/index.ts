@@ -32,6 +32,29 @@ export const AvailableLanguages = [
   { label: "Bahasa Indonesia", value: "id" },
 ] as const;
 
+/**
+ * Maps a browser locale onto a language we ship.
+ *
+ * Browsers report regional tags (`th-TH`, `en-US`) while most bundles are
+ * keyed by the base code. Exact matches win so the regional bundles
+ * (`zh-CN`, `zh-TW`, `ko-KR`) keep their own copy; otherwise the base
+ * language is used (`th-TH` -> `th`). Unknown languages pass through and
+ * fall back to English through i18next.
+ */
+function resolveSupportedLanguage(language: string): string {
+  const normalized = language.replace(/_/g, "-").toLowerCase();
+  const exact = AvailableLanguages.find(
+    ({ value }) => value.toLowerCase() === normalized,
+  );
+  if (exact) return exact.value;
+
+  const base = normalized.split("-")[0];
+  return (
+    AvailableLanguages.find(({ value }) => value.toLowerCase() === base)
+      ?.value ?? language
+  );
+}
+
 const initializationPromises = new WeakMap<I18nInstance, Promise<unknown>>();
 
 const initializeI18n = (instance: I18nInstance) => {
@@ -45,6 +68,12 @@ const initializeI18n = (instance: I18nInstance) => {
         debug: import.meta.env.NODE_ENV === "development",
         supportedLngs: AvailableLanguages.map((lang) => lang.value),
         nonExplicitSupportedLngs: false,
+        // Normalize the detected browser locale (th-TH -> th) before
+        // i18next matches it, so regional tags resolve to the bundle we
+        // ship instead of falling back to English.
+        detection: {
+          convertDetectedLanguage: resolveSupportedLanguage,
+        },
         ns: [OPENHANDS_I18N_NAMESPACE],
         defaultNS: OPENHANDS_I18N_NAMESPACE,
         fallbackNS: OPENHANDS_I18N_NAMESPACE,

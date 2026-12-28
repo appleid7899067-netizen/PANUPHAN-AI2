@@ -35,6 +35,7 @@ import {
   getEffectiveLocalBackend,
   isNoBackend,
 } from "#/api/backend-registry/active-store";
+import { getI18n } from "#/i18n";
 import { BRAND } from "#/constants/brand";
 import type { Backend } from "#/api/backend-registry/types";
 import { useActiveBackendContext } from "#/contexts/active-backend-context";
@@ -69,6 +70,28 @@ import {
   startAppearanceSync,
   subscribeColorTheme,
 } from "#/themes/color-themes";
+
+/**
+ * Keeps `<html lang>` in step with the UI language. The shell is prerendered
+ * with `lang="en"`, so without this a Thai screen is announced by screen
+ * readers (and translated by browsers) as English.
+ */
+export function DocumentLanguage() {
+  React.useEffect(() => {
+    const instance = getI18n();
+    const sync = () => {
+      if (instance.language) {
+        document.documentElement.lang = instance.language;
+      }
+    };
+
+    sync();
+    instance.on("languageChanged", sync);
+    return () => instance.off("languageChanged", sync);
+  }, []);
+
+  return null;
+}
 
 /** Applies the persisted palette before paint; useEffect lands a frame late. */
 function ColorThemeApplier() {
@@ -135,6 +158,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body data-agent-server-ui="" className="m-0">
         <AgentServerUIRoot contentClassName="h-dvh min-h-0">
+          <DocumentLanguage />
           <ColorThemeApplier />
           <BootSplash />
           {children}

@@ -33,6 +33,7 @@ export const NODE_TEST_SUITES = [
   "__tests__/e2e/resolve-affected-tests.test.ts",
   "__tests__/electron/lib/bundled-runtime-dir.test.ts",
   "__tests__/github-workflows/npm-publish.test.ts",
+  "__tests__/deployment/landing-static.test.ts",
   "__tests__/i18n/duplicate-keys.test.ts",
   "__tests__/i18n/mars-session-count.test.ts",
   "__tests__/i18n/translation-completeness.test.ts",

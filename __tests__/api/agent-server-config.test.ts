@@ -69,6 +69,33 @@ describe("agent server config", () => {
     expect(getAgentServerSessionApiKey()).toBe("env-session-key");
   });
 
+  it("does not prefill the served origin when no backend URL or session key is supplied", () => {
+    // Frontend-only deployment (e.g. static hosting): the page origin is
+    // the UI itself, not an agent server. Prefilling it would invite the
+    // user to connect the UI to itself, so the form must start empty.
+    mockWindowLocation("https://panuphan-ai2.vercel.app/");
+    vi.stubEnv("VITE_BACKEND_BASE_URL", "");
+    vi.stubEnv("VITE_SESSION_API_KEY", "");
+
+    expect(getAgentServerFormDefaults()).toEqual({
+      baseUrl: "",
+      sessionApiKey: "",
+    });
+  });
+
+  it("prefills the served origin when a session key was supplied", () => {
+    // Launcher deployment: the server that injects the session key also
+    // serves the backend from the same origin, so the prefill is correct.
+    mockWindowLocation("https://work-1.example.dev/settings");
+    vi.stubEnv("VITE_BACKEND_BASE_URL", "");
+    vi.stubEnv("VITE_SESSION_API_KEY", "env-session-key");
+
+    expect(getAgentServerFormDefaults()).toEqual({
+      baseUrl: "https://work-1.example.dev",
+      sessionApiKey: "env-session-key",
+    });
+  });
+
   it("defaults the working dir to the relative workspace path", () => {
     expect(getAgentServerWorkingDir()).toBe(DEFAULT_WORKING_DIR);
   });

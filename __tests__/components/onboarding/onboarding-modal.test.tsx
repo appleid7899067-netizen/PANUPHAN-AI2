@@ -423,6 +423,94 @@ describe("OnboardingModal", () => {
     expect(screen.getByTestId("onboarding-backend-login-button")).toBeVisible();
   });
 
+  it("explains on the backend step that later steps need a backend, without prefilling the served origin", () => {
+    window.localStorage.clear();
+    vi.stubEnv("VITE_BACKEND_BASE_URL", "");
+    vi.stubEnv("VITE_SESSION_API_KEY", "");
+    vi.stubEnv("VITE_LOCK_TO_CLOUD", "");
+    delete (window as unknown as Record<string, unknown>)
+      .__AGENT_CANVAS_SESSION_API_KEY__;
+    __resetActiveStoreForTests();
+
+    renderModal();
+
+    expect(
+      screen.getByTestId("onboarding-backend-first-run-hint"),
+    ).toHaveTextContent("ONBOARDING$BACKEND_CONNECT_FIRST_HINT");
+    // No configured URL and no session key: the draft host must start
+    // empty instead of being prefilled with the page's own origin (the
+    // frontend-only/static-hosting case, where the origin is the UI).
+    expect(screen.getByTestId("onboarding-backend-host")).toHaveValue("");
+  });
+
+  it("shows a no-backend explanation instead of the LLM step when no backend is connected", async () => {
+    window.localStorage.clear();
+    vi.stubEnv("VITE_BACKEND_BASE_URL", "");
+    vi.stubEnv("VITE_SESSION_API_KEY", "");
+    vi.stubEnv("VITE_LOCK_TO_CLOUD", "");
+    delete (window as unknown as Record<string, unknown>)
+      .__AGENT_CANVAS_SESSION_API_KEY__;
+    __resetActiveStoreForTests();
+
+    renderModal(vi.fn(), { initialStep: 2 });
+    const user = userEvent.setup();
+
+    expect(screen.getByTestId("onboarding-modal")).toHaveAttribute(
+      "data-current-step",
+      "2",
+    );
+    expect(
+      within(screen.getByTestId("onboarding-slide-2")).getByTestId(
+        "onboarding-setup-no-backend-step",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("ONBOARDING$NO_BACKEND_TITLE")).toBeInTheDocument();
+    // The real setup forms must not mount: they only wait for a backend
+    // that does not exist here (the LLM step's endless skeleton).
+    expect(screen.queryByTestId("onboarding-step-setup-llm")).toBeNull();
+    expect(screen.queryByTestId("llm-settings-screen-stub")).toBeNull();
+
+    // The way back goes to the backend slide, not one step at a time.
+    await user.click(
+      screen.getByTestId("onboarding-setup-no-backend-back-to-backend"),
+    );
+    expect(screen.getByTestId("onboarding-modal")).toHaveAttribute(
+      "data-current-step",
+      "0",
+    );
+    expect(
+      screen.getByTestId("onboarding-step-check-backend"),
+    ).toBeInTheDocument();
+  });
+
+  it("advances from Choose Agent without saving when no backend is connected", async () => {
+    window.localStorage.clear();
+    vi.stubEnv("VITE_BACKEND_BASE_URL", "");
+    vi.stubEnv("VITE_SESSION_API_KEY", "");
+    vi.stubEnv("VITE_LOCK_TO_CLOUD", "");
+    delete (window as unknown as Record<string, unknown>)
+      .__AGENT_CANVAS_SESSION_API_KEY__;
+    __resetActiveStoreForTests();
+
+    renderModal(vi.fn(), { initialStep: 1 });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId("onboarding-agent-next"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("onboarding-modal")).toHaveAttribute(
+        "data-current-step",
+        "2",
+      );
+    });
+    // There is no server to save to yet: the pick stays in modal state
+    // instead of failing with a generic save error.
+    expect(SettingsService.saveSettings).not.toHaveBeenCalled();
+    expect(
+      screen.getByTestId("onboarding-setup-no-backend-step"),
+    ).toBeInTheDocument();
+  });
+
   it("locks no-backend onboarding to Cloud login when VITE_LOCK_TO_CLOUD is set", () => {
     window.localStorage.clear();
     vi.stubEnv("VITE_BACKEND_BASE_URL", "");

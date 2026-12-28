@@ -59,6 +59,11 @@ import { resetAndroidLocalSettings } from "#/utils/android-settings-migration";
 import { isAndroidApp } from "#/utils/platform";
 import { useOnboardingCompletion } from "#/components/features/onboarding/use-onboarding-completion";
 import {
+  BackendOfflineContext,
+  type BackendOfflineReason,
+} from "#/components/features/backends/backend-offline-context";
+import { useBackendGateSkip } from "#/hooks/use-backend-gate-skip";
+import {
   NavigationProvider,
   useCurrentPathGetter,
 } from "#/context/navigation-context";
@@ -183,11 +188,12 @@ function AgentServerBootstrapLoading() {
 
 /**
  * When the active backend is unreachable, the rest of the app cannot
- * render (most queries chain off of `/server_info`). Drop a minimal
+ * work (most queries chain off of `/server_info`). Drop a minimal
  * placeholder behind the Manage Backends modal so the user can edit,
- * add, or pick another backend right away.
+ * add, or pick another backend right away — or, with `onSkip`, go into
+ * the app anyway and add one later.
  */
-function MissingAgentServerScreen() {
+function MissingAgentServerScreen({ onSkip }: { onSkip?: () => void }) {
   const queryClient = useQueryClient();
 
   // The modal is the no-backend gate. Selecting or adding a reachable
@@ -210,12 +216,25 @@ function MissingAgentServerScreen() {
       className="min-h-screen"
     >
       <React.Suspense fallback={null}>
-        <ManageBackendsModal onClose={handleClose} recoveryMode />
+        <ManageBackendsModal
+          onClose={handleClose}
+          recoveryMode
+          onSkip={onSkip}
+        />
       </React.Suspense>
     </main>
   );
 }
-function FirstRunOnboardingScreen({ onClose }: { onClose: () => void }) {
+interface FirstRunOnboardingProps {
+  onClose: () => void;
+  /** "Skip for now": leave onboarding for the app, even with no backend. */
+  onSkip?: () => void;
+}
+
+function FirstRunOnboardingScreen({
+  onClose,
+  onSkip,
+}: FirstRunOnboardingProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const routerNavigation = useRouterNavigation();
@@ -274,7 +293,7 @@ function FirstRunOnboardingScreen({ onClose }: { onClose: () => void }) {
     >
       <NavigationProvider value={navigationValue}>
         <React.Suspense fallback={<AgentServerBootstrapLoading />}>
-          <OnboardingModal onClose={onClose} />
+          <OnboardingModal onClose={onClose} onSkip={onSkip} />
         </React.Suspense>
       </NavigationProvider>
     </main>
@@ -284,10 +303,8 @@ function FirstRunOnboardingScreen({ onClose }: { onClose: () => void }) {
 function LocalFirstRunOnboardingSequence({
   backend,
   onClose,
-}: {
-  backend: Backend;
-  onClose: () => void;
-}) {
+  onSkip,
+}: FirstRunOnboardingProps & { backend: Backend }) {
   const settings = useSettings();
   const backendHealth = useBackendsHealth([backend], {
     // A settings response proves the server answered, so a persisted
@@ -310,7 +327,7 @@ function LocalFirstRunOnboardingSequence({
   const backendUnreachable = backendHealth?.isConnected === false;
 
   if (backendUnreachable) {
-    return <FirstRunOnboardingScreen onClose={onClose} />;
+    return <FirstRunOnboardingScreen onClose={onClose} onSkip={onSkip} />;
   }
 
   const needsTelemetryChoice =
@@ -335,26 +352,28 @@ function LocalFirstRunOnboardingSequence({
     return <AgentServerBootstrapLoading />;
   }
 
-  return <FirstRunOnboardingScreen onClose={onClose} />;
+  return <FirstRunOnboardingScreen onClose={onClose} onSkip={onSkip} />;
 }
 
 function FirstRunOnboardingSequence({
   backend,
   onClose,
-}: {
-  backend: Backend;
-  onClose: () => void;
-}) {
+  onSkip,
+}: FirstRunOnboardingProps & { backend: Backend }) {
   if (
     getLockedCloudHost() !== null ||
     backend.kind !== "local" ||
     isNoBackend(backend)
   ) {
-    return <FirstRunOnboardingScreen onClose={onClose} />;
+    return <FirstRunOnboardingScreen onClose={onClose} onSkip={onSkip} />;
   }
 
   return (
-    <LocalFirstRunOnboardingSequence backend={backend} onClose={onClose} />
+    <LocalFirstRunOnboardingSequence
+      backend={backend}
+      onClose={onClose}
+      onSkip={onSkip}
+    />
   );
 }
 
@@ -439,6 +458,21 @@ export default function App() {
     isSameCloudHost(active.backend.host, lockedCloudHost);
   const { isCompleted: onboardingCompleted, markCompleted } =
     useOnboardingCompletion();
+  // "Skip for now" on first-run onboarding or the backend recovery screen
+  // lets the user into the app without a working backend — the only way in
+  // on a frontend-only deployment. A locked-to-Cloud Canvas only works
+  // through its Cloud, so it keeps its login/reconnect gates.
+  const {
+    isSkipped: backendGateSkipStored,
+    skip: skipBackendGate,
+    clear: clearBackendGateSkip,
+  } = useBackendGateSkip();
+  const canSkipBackendGate = !isLockedToCloud;
+  const backendGateSkipped = canSkipBackendGate && backendGateSkipStored;
+  const handleFirstRunSkip = React.useCallback(() => {
+    if (canSkipBackendGate) skipBackendGate();
+    markCompleted();
+  }, [canSkipBackendGate, markCompleted, skipBackendGate]);
 
   // In locked-to-Cloud mode the `openhands-onboarded` localStorage flag is
   // not trustworthy: it may have been set during a previous non-locked
@@ -526,12 +560,42 @@ export default function App() {
     active.backend.kind === "cloud" &&
     activeCloudHealth?.disabled === true &&
     isCloudBackendApiKeyOrNetworkHealthError(activeCloudHealth.lastError);
+  const configUnavailable = isAgentServerUnavailableError(config.error);
+  // Refetching the failed probe (window focus, or a config reader mounting
+  // in the app shell) puts the query back to "pending" — it has no data — and
+  // clears its error. Read as a fresh boot, that swapped the shell for the
+  // boot spinner and back, re-mounting those readers, which refetched again:
+  // an endless loop once the gate was skipped. So the last settled "backend
+  // unavailable" verdict stands until the refetch lands.
+  const [configSettledUnavailable, setConfigSettledUnavailable] =
+    React.useState(configUnavailable);
+  let settledUnavailable = configSettledUnavailable;
+  if (config.isSuccess) settledUnavailable = false;
+  if (config.isError) settledUnavailable = configUnavailable;
+  if (settledUnavailable !== configSettledUnavailable) {
+    setConfigSettledUnavailable(settledUnavailable);
+  }
+  const configRefetchingAfterOutage =
+    config.isPending && config.isFetched && settledUnavailable;
+  const needsBackendRecovery =
+    activeCloudLoggedOut ||
+    activeCloudUnreachable ||
+    configUnavailable ||
+    configRefetchingAfterOutage;
+
+  // A backend that answers ends the skip, so a later outage shows the
+  // recovery screen (which offers Skip again) instead of a broken app.
+  const backendWorks = config.isSuccess && !needsBackendRecovery;
+  React.useEffect(() => {
+    if (backendWorks && backendGateSkipStored) clearBackendGateSkip();
+  }, [backendWorks, backendGateSkipStored, clearBackendGateSkip]);
 
   if (showFirstRunOnboarding) {
     return (
       <FirstRunOnboardingSequence
         backend={active.backend}
         onClose={markCompleted}
+        onSkip={handleFirstRunSkip}
       />
     );
   }
@@ -555,22 +619,30 @@ export default function App() {
     );
   }
 
-  if (config.isPending || config.isLoading) {
+  if ((config.isPending || config.isLoading) && !configRefetchingAfterOutage) {
     return <AgentServerBootstrapLoading />;
   }
 
-  if (
-    activeCloudLoggedOut ||
-    activeCloudUnreachable ||
-    isAgentServerUnavailableError(config.error)
-  ) {
-    return <MissingAgentServerScreen />;
+  if (needsBackendRecovery && !backendGateSkipped) {
+    return (
+      <MissingAgentServerScreen
+        onSkip={canSkipBackendGate ? skipBackendGate : undefined}
+      />
+    );
+  }
+
+  // Set only on the skipped path: tells the shell why nothing loads.
+  let backendOfflineReason: BackendOfflineReason | null = null;
+  if (needsBackendRecovery) {
+    backendOfflineReason = isNoBackend(active.backend)
+      ? "no-backend"
+      : "unreachable";
   }
 
   return (
-    <>
+    <BackendOfflineContext.Provider value={backendOfflineReason}>
       <Outlet />
       <TelemetryConsentBanner />
-    </>
+    </BackendOfflineContext.Provider>
   );
 }

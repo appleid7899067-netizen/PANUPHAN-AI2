@@ -275,7 +275,10 @@ function seedCloudBackend() {
   return backend;
 }
 
-function renderModal(onClose = vi.fn(), options?: { initialStep?: number }) {
+function renderModal(
+  onClose = vi.fn(),
+  options?: { initialStep?: number; onSkip?: () => void },
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -291,6 +294,7 @@ function renderModal(onClose = vi.fn(), options?: { initialStep?: number }) {
         <NavigationProvider value={navigationValue}>
           <OnboardingModal
             onClose={onClose}
+            onSkip={options?.onSkip}
             initialStep={options?.initialStep}
           />
         </NavigationProvider>
@@ -897,6 +901,34 @@ describe("OnboardingModal", () => {
     await user.click(screen.getByTestId("onboarding-skip"));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows Skip inside the card on the first step without taking the first focus", async () => {
+    renderModal();
+
+    expect(screen.getByTestId("onboarding-modal")).toHaveAttribute(
+      "data-current-step",
+      "0",
+    );
+    const skip = within(screen.getByTestId("onboarding-modal")).getByTestId(
+      "onboarding-skip",
+    );
+    expect(skip).toHaveTextContent("ONBOARDING$SKIP");
+    // Opening the dialog still lands on the step's own first control, so a
+    // stray Enter never skips the whole flow.
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(skip).not.toHaveFocus();
+  });
+
+  it("reports Skip through onSkip when the host tells skipping from finishing", async () => {
+    const onClose = vi.fn();
+    const onSkip = vi.fn();
+    renderModal(onClose, { onSkip });
+
+    await userEvent.setup().click(screen.getByTestId("onboarding-skip"));
+
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("stays open when the user clicks outside it or presses Escape", async () => {

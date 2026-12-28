@@ -12,7 +12,8 @@ type Phase = "visible" | "fading" | "gone";
 /**
  * Branded intro shown while the app boots: the PANUPHAN AI poster fills the
  * screen edge to edge, so the first paint of the app is the artwork itself.
- * It appears once per session and removes itself so it never blocks clicks.
+ * It appears once per session, a tap skips the rest of it, and it removes
+ * itself so it never blocks clicks.
  *
  * The first render is always empty so the server markup and the hydrating
  * client agree; the session check happens after mount.
@@ -20,6 +21,12 @@ type Phase = "visible" | "fading" | "gone";
 export function BootSplash() {
   const [phase, setPhase] = React.useState<Phase>("gone");
   const started = React.useRef(false);
+
+  // The hold running out and a tap both start the fade — only while the
+  // intro is still showing, so a late hold timer can't bring it back.
+  const fadeOut = React.useCallback(() => {
+    setPhase((current) => (current === "visible" ? "fading" : current));
+  }, []);
 
   React.useEffect(() => {
     if (!started.current) {
@@ -29,14 +36,15 @@ export function BootSplash() {
     }
 
     setPhase("visible");
-    const fade = window.setTimeout(() => setPhase("fading"), HOLD_MS);
-    const done = window.setTimeout(() => setPhase("gone"), HOLD_MS + FADE_MS);
+    const fade = window.setTimeout(fadeOut, HOLD_MS);
+    return () => window.clearTimeout(fade);
+  }, [fadeOut]);
 
-    return () => {
-      window.clearTimeout(fade);
-      window.clearTimeout(done);
-    };
-  }, []);
+  React.useEffect(() => {
+    if (phase !== "fading") return undefined;
+    const done = window.setTimeout(() => setPhase("gone"), FADE_MS);
+    return () => window.clearTimeout(done);
+  }, [phase]);
 
   if (phase === "gone") return null;
 
@@ -44,8 +52,10 @@ export function BootSplash() {
     <div
       data-testid="boot-splash"
       aria-hidden
-      className={`pointer-events-none fixed inset-0 z-50 overflow-hidden bg-poster-backdrop transition-opacity duration-300 motion-reduce:transition-none ${
-        phase === "fading" ? "opacity-0" : "opacity-100"
+      onClick={fadeOut}
+      className={`fixed inset-0 z-50 overflow-hidden bg-poster-backdrop transition-opacity duration-300 motion-reduce:transition-none ${
+        // While fading, taps already reach the app underneath.
+        phase === "fading" ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
     >
       <img

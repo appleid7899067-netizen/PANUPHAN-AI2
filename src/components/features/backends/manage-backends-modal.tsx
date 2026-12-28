@@ -8,6 +8,7 @@ import { getMarsBridge } from "#/api/mars/mars-tunnel-backend";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { ConfirmationModal } from "#/components/shared/modals/confirmation-modal";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
+import { SkipButton } from "#/components/shared/buttons/skip-button";
 import {
   MODAL_MAX_WIDTH_VIEWPORT,
   modalWidthClassName,
@@ -36,6 +37,11 @@ interface ManageBackendsModalProps {
    * app shell behind the modal, so dismiss controls would be misleading.
    */
   recoveryMode?: boolean;
+  /**
+   * Recovery mode only: offers "Skip for now", letting the user into the app
+   * shell without a working backend (a backend can be added from there later).
+   */
+  onSkip?: () => void;
   /** Open straight onto the DigitalOcean Managed Agents screen. */
   initialView?: ManageBackendsView;
 }
@@ -74,6 +80,7 @@ function resolveBackendOrgLabel(
 export function ManageBackendsModal({
   onClose,
   recoveryMode = false,
+  onSkip,
   initialView = "backends",
 }: ManageBackendsModalProps) {
   const { t } = useTranslation("openhands");
@@ -172,6 +179,8 @@ export function ManageBackendsModal({
     pendingRemoval === null &&
     editingBackend === null &&
     !showAddForm;
+  // Only the recovery gate offers a way past itself.
+  const handleSkip = recoveryMode ? onSkip : undefined;
 
   return (
     <>
@@ -205,7 +214,14 @@ export function ManageBackendsModal({
             />
           ) : (
             <>
-              <div className={cn("p-5", !recoveryMode && "pr-12")}>
+              <div
+                className={cn(
+                  "p-5",
+                  !recoveryMode && "pr-12",
+                  // Room for the Skip pill pinned to the top corner.
+                  handleSkip && "pr-32",
+                )}
+              >
                 <h2 className={modalTitleLgClassName}>{modalTitle}</h2>
               </div>
 
@@ -305,6 +321,14 @@ export function ManageBackendsModal({
               ) : null}
             </>
           )}
+          {/* Last in DOM order so the backend list keeps the first Tab stop. */}
+          {handleSkip && view === "backends" ? (
+            <SkipButton
+              testId="manage-backends-skip"
+              onClick={handleSkip}
+              className="absolute right-4 top-4"
+            />
+          ) : null}
         </div>
       </ModalBackdrop>
 

@@ -415,6 +415,34 @@ describe("ManageBackendsModal", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("offers Skip on the recovery screen only when the gate allows it", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onSkip = vi.fn();
+    getServerInfoMock.mockRejectedValue(new Error("Connection refused"));
+
+    const { unmount } = renderWithProviders(
+      <ManageBackendsModal onClose={onClose} recoveryMode onSkip={onSkip} />,
+    );
+
+    const skip = await screen.findByTestId("manage-backends-skip");
+    expect(skip).toHaveTextContent("ONBOARDING$SKIP");
+    // The recovery list keeps the first Tab stop; Skip sits last.
+    expect(skip).not.toHaveFocus();
+    await user.click(skip);
+    expect(onSkip).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    unmount();
+
+    renderWithProviders(<ManageBackendsModal onClose={vi.fn()} recoveryMode />);
+    expect(
+      await screen.findByTestId("manage-backends-list"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("manage-backends-skip"),
+    ).not.toBeInTheDocument();
+  });
+
   it("still offers adding when no policy is set", async () => {
     renderWithProviders(<ManageBackendsModal onClose={vi.fn()} recoveryMode />);
 

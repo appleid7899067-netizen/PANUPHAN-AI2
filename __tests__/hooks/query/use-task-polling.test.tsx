@@ -387,6 +387,35 @@ describe("useTaskPolling", () => {
     );
   });
 
+  it("resumes polling after a transient disconnect during sandbox startup", async () => {
+    vi.useFakeTimers();
+    vi.mocked(AgentServerConversationService.getStartTask)
+      .mockResolvedValueOnce({
+        ...readyTask,
+        status: "WAITING_FOR_SANDBOX",
+        app_conversation_id: null,
+      })
+      .mockRejectedValueOnce(new HttpError(503, "Unavailable", null))
+      .mockRejectedValueOnce(new HttpError(503, "Unavailable", null))
+      .mockRejectedValueOnce(new HttpError(503, "Unavailable", null))
+      .mockRejectedValueOnce(new HttpError(503, "Unavailable", null))
+      .mockResolvedValue(readyTask);
+
+    const { result } = renderHook(() => useTaskPollingController(), {
+      wrapper: createWrapper(),
+    });
+
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(result.current.taskError).toBeTruthy();
+    expect(navigate).not.toHaveBeenCalled();
+
+    // Once the transient retry burst is exhausted, the task poller must
+    // schedule another read rather than remaining stuck in an error state.
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    await waitFor(() => expect(navigate).toHaveBeenCalledOnce());
+    expect(result.current.taskStatus).toBe("READY");
+  });
+
   it("stops polling after a terminal request error", async () => {
     vi.mocked(AgentServerConversationService.getStartTask).mockRejectedValue(
       new HttpError(404, "Not found", null),

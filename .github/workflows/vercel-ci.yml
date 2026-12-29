@@ -1,0 +1,46 @@
+name: Vercel deployment checks
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vercel-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+          cache: npm
+
+      - name: Match the repository npm version
+        run: npm install --global npm@11.12.1
+
+      # Use the same SSH-to-HTTPS normalization as Vercel. This keeps CI and
+      # production dependency resolution aligned for Git-based dependencies.
+      - name: Install dependencies
+        run: bash scripts/vercel-install.sh
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build production app
+        run: npm run build

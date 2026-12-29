@@ -53,6 +53,7 @@ import { AgentServerUIRoot } from "#/components/providers";
 import { TelemetryConsentBanner } from "#/components/features/analytics/telemetry-consent-banner";
 import { BootSplash } from "#/components/features/boot/boot-splash";
 import panuphanPoster from "#/assets/branding/panuphan-cockpit.webp";
+import panuphanCompanion from "#/assets/branding/panuphan-ai-companion.svg";
 import { buildAgentCanvasPath } from "#/utils/base-path";
 import { applyAppearance } from "#/utils/appearance";
 import { resetAndroidLocalSettings } from "#/utils/android-settings-migration";
@@ -116,7 +117,7 @@ const BackendFormModal = React.lazy(() =>
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-panuphan-wallpaper="" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta
@@ -139,6 +140,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
         />
       </head>
       <body data-agent-server-ui="" className="m-0">
+        <div
+          className="panuphan-ai-companion-wallpaper"
+          aria-hidden="true"
+          style={{ backgroundImage: `url("${panuphanCompanion}")` }}
+        />
         <AgentServerUIRoot contentClassName="h-dvh min-h-0">
           <ColorThemeApplier />
           <BootSplash />
@@ -163,9 +169,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
    URL (a dynamic value a static class cannot reference), and these gate
    screens render outside the themed shell that would otherwise carry it. */
 const POSTER_BACKGROUND_STYLE: React.CSSProperties = {
-  backgroundImage: `linear-gradient(rgba(2, 6, 16, 0.62), rgba(2, 6, 16, 0.82)), url("${panuphanPoster}")`,
+  backgroundImage: `linear-gradient(rgba(2, 6, 16, 0.60), rgba(2, 6, 16, 0.78)), url("${panuphanCompanion}")`,
   backgroundSize: "cover",
-  backgroundPosition: "center top",
+  backgroundPosition: "center center",
   backgroundRepeat: "no-repeat",
   backgroundColor: "#020610",
 };

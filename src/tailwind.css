@@ -1412,6 +1412,12 @@ code .token {
   }
 }
 
+/* Boot-splash poster on phones: anchor toward the faces instead of dead
+   center so the `cover` crop keeps them in frame (desktop uses contain). */
+@utility splash-poster-position {
+  object-position: center 30%;
+}
+
 @utility image-lightbox-bounds {
   max-height: 90vh;
   max-width: 90vw;

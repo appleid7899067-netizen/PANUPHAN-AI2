@@ -39,6 +39,9 @@ jobs:
       - name: Install dependencies
         run: bash scripts/vercel-install.sh
 
+      - name: Generate translation declarations
+        run: npm run make-i18n
+
       - name: Typecheck
         run: npm run typecheck
 

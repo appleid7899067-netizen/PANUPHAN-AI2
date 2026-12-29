@@ -200,6 +200,49 @@ html[data-nova-wallpaper] body[data-agent-server-ui] {
   background-repeat: no-repeat;
 }
 
+/* The PANUPHAN poster is tall portrait artwork. On phones it fills the
+   screen with `cover`, anchored toward the faces so the crop keeps them in
+   frame; on desktop/tablet screens `contain` shows the whole poster
+   uncropped over the preset's dark base colour instead of cropping the
+   team and the branding out of frame. */
+@media (max-width: 767px) {
+  html[data-nova-wallpaper="nova"] body[data-agent-server-ui] {
+    background-size: cover;
+    background-position: center 30%;
+  }
+}
+
+@media (min-width: 768px) {
+  html[data-nova-wallpaper="nova"] body[data-agent-server-ui] {
+    background-size: contain;
+    background-position: center;
+  }
+}
+
+/* Boot gate screens (auth / loading / onboarding) share the same poster
+   backdrop and fit rules; the image URL arrives via --nova-poster-image. */
+.nova-poster-gate {
+  background-color: #020610;
+  background-image:
+    linear-gradient(rgba(2, 6, 16, 0.62), rgba(2, 6, 16, 0.82)),
+    var(--nova-poster-image);
+  background-repeat: no-repeat;
+}
+
+@media (max-width: 767px) {
+  .nova-poster-gate {
+    background-size: cover;
+    background-position: center 30%;
+  }
+}
+
+@media (min-width: 768px) {
+  .nova-poster-gate {
+    background-size: contain;
+    background-position: center;
+  }
+}
+
 /* The embedded root paints an opaque --oh-color-base backdrop that would hide
    the wallpaper; only the direct child of <body> is the app shell root. */
 html[data-nova-wallpaper] body[data-agent-server-ui] > [data-agent-server-ui] {

@@ -1,4 +1,4 @@
-import panuphanPoster from "#/assets/branding/panuphan-cockpit.webp";
+import panuphanPoster from "#/assets/branding/panuphan-team.webp";
 import { COLOR_THEMES, getActiveColorTheme } from "#/themes/color-themes";
 
 export type FontKey =

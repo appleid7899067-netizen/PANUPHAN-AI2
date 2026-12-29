@@ -1,5 +1,5 @@
 import React from "react";
-import panuphanPoster from "#/assets/branding/panuphan-cockpit.webp";
+import panuphanPoster from "#/assets/branding/panuphan-team.webp";
 
 const SEEN_KEY = "panu-boot-splash-seen";
 // The artwork also backs the app itself, so the team poster gets a real beat
@@ -64,7 +64,7 @@ export function BootSplash() {
         alt=""
         aria-hidden
         fetchPriority="high"
-        className="absolute inset-0 size-full object-cover object-center"
+        className="splash-poster-position absolute inset-0 size-full object-cover md:object-contain md:object-center"
       />
     </div>
   );

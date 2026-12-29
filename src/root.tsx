@@ -52,7 +52,7 @@ import { QUERY_KEYS } from "#/hooks/query/query-keys";
 import { AgentServerUIRoot } from "#/components/providers";
 import { TelemetryConsentBanner } from "#/components/features/analytics/telemetry-consent-banner";
 import { BootSplash } from "#/components/features/boot/boot-splash";
-import panuphanPoster from "#/assets/branding/panuphan-cockpit.webp";
+import panuphanPoster from "#/assets/branding/panuphan-team.webp";
 import { buildAgentCanvasPath } from "#/utils/base-path";
 import { applyAppearance } from "#/utils/appearance";
 import { resetAndroidLocalSettings } from "#/utils/android-settings-migration";
@@ -126,7 +126,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Meta />
         <Links />
         {/* The launch poster is decorative: preload it at low priority so
-            the 210KB image never competes with the JS/CSS that make the app
+            the poster image never competes with the JS/CSS that make the app
             interactive on slow links. */}
         <link
           rel="preload"
@@ -159,23 +159,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
 // same PANUPHAN poster background (with a scrim for legibility) the
 // default theme uses inside the shell — it is the first thing a new
 // user sees, so it should be the brand image, not a black void.
-/* eslint-disable shadcn/no-inline-styles -- the poster is an imported asset
-   URL (a dynamic value a static class cannot reference), and these gate
-   screens render outside the themed shell that would otherwise carry it. */
+// The poster is an imported asset URL (a dynamic value a static class
+// cannot reference), so it travels as a CSS variable consumed by the
+// responsive `.nova-poster-gate` backdrop in index.css: `cover` anchored on
+// the faces on phones, `contain` (whole poster, dark base) on larger screens.
 const POSTER_BACKGROUND_STYLE: React.CSSProperties = {
-  backgroundImage: `linear-gradient(rgba(2, 6, 16, 0.62), rgba(2, 6, 16, 0.82)), url("${panuphanPoster}")`,
-  backgroundSize: "cover",
-  backgroundPosition: "center top",
-  backgroundRepeat: "no-repeat",
-  backgroundColor: "#020610",
-};
-/* eslint-enable shadcn/no-inline-styles */
+  "--nova-poster-image": `url("${panuphanPoster}")`,
+} as React.CSSProperties;
 
 function AgentServerBootstrapLoading() {
   return (
     <main
       style={POSTER_BACKGROUND_STYLE}
-      className="min-h-screen px-6 py-10 text-contrast"
+      className="nova-poster-gate min-h-screen px-6 py-10 text-contrast"
     >
       <div className="mx-auto flex min-h-screen max-w-6xl items-center justify-center">
         <div className="rounded-3xl border border-contrast/10 bg-canvas-base/80 px-8 py-10 shadow-2xl">
@@ -213,7 +209,7 @@ function MissingAgentServerScreen({ onSkip }: { onSkip?: () => void }) {
     <main
       data-testid="agent-server-onboarding-screen"
       style={POSTER_BACKGROUND_STYLE}
-      className="min-h-screen"
+      className="nova-poster-gate min-h-screen"
     >
       <React.Suspense fallback={null}>
         <ManageBackendsModal
@@ -271,7 +267,7 @@ function FirstRunOnboardingScreen({
       <main
         data-testid="first-run-onboarding-screen"
         style={POSTER_BACKGROUND_STYLE}
-        className="min-h-screen"
+        className="nova-poster-gate min-h-screen"
       >
         <React.Suspense fallback={<AgentServerBootstrapLoading />}>
           <BackendFormModal
@@ -289,7 +285,7 @@ function FirstRunOnboardingScreen({
     <main
       data-testid="first-run-onboarding-screen"
       style={POSTER_BACKGROUND_STYLE}
-      className="min-h-screen"
+      className="nova-poster-gate min-h-screen"
     >
       <NavigationProvider value={navigationValue}>
         <React.Suspense fallback={<AgentServerBootstrapLoading />}>

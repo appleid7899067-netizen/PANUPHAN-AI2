@@ -21,7 +21,7 @@ describe("BootSplash", () => {
 
     const poster = screen.getByTestId("boot-splash-mark");
     expect(poster.tagName).toBe("IMG");
-    expect(poster.getAttribute("src")).toContain("panuphan-cockpit");
+    expect(poster.getAttribute("src")).toContain("panuphan-team");
   });
 
   it("fades out and unmounts itself once the app has booted", () => {

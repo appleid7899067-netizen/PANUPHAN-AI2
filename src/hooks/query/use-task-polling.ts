@@ -37,7 +37,10 @@ import {
   linkPendingTaskMessages,
   schedulePendingTaskMessageReassign,
 } from "#/utils/pending-task-message-link";
-import { retryTransientRequest } from "#/utils/transient-error-retry";
+import {
+  isTransientRequestError,
+  retryTransientRequest,
+} from "#/utils/transient-error-retry";
 import { useBackendScopedPath } from "#/hooks/use-backend-scoped-path";
 
 const pollingStartedAt = new WeakMap<object, number>();
@@ -97,7 +100,14 @@ export const useTaskPolling = () => {
     },
     enabled: !!taskId,
     refetchInterval: (query) => {
-      if (query.state.status === "error") return false;
+      // A temporary network/proxy failure must not strand a Cloud start task.
+      // React Query exhausts its short retry burst first; keep polling transient
+      // failures at the slower cadence until the task can be read again.
+      if (query.state.status === "error") {
+        return isTransientRequestError(query.state.error)
+          ? SLOW_POLL_INTERVAL_MS
+          : false;
+      }
       const task = query.state.data;
       if (!task) return false;
 

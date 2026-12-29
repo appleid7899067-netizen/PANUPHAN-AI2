@@ -773,3 +773,64 @@ html[data-nova-streaming="glow"]
 [data-agent-server-ui] [data-settings-pane] button.border-border-input:hover {
   background-color: var(--settings-field);
 }
+
+
+/* PANUPHAN AI companion wallpaper: a soft animated character layer behind
+   the translucent app surfaces. It is decorative and never intercepts input. */
+html[data-panuphan-wallpaper] body[data-agent-server-ui] {
+  position: relative;
+  isolation: isolate;
+  background-color: #050914 !important;
+}
+
+.panuphan-ai-companion-wallpaper {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: 68% center;
+  opacity: 0.28;
+  transform-origin: 70% 50%;
+  animation: panuphan-companion-drift 24s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+html[data-panuphan-wallpaper] body[data-agent-server-ui] > [data-agent-server-ui] {
+  position: relative;
+  z-index: 1;
+  background-color: transparent !important;
+}
+
+html[data-panuphan-wallpaper] [data-agent-server-ui] [data-testid="root-layout"],
+html[data-panuphan-wallpaper] [data-agent-server-ui] [data-testid="home-screen"] {
+  background-color: transparent !important;
+}
+
+@keyframes panuphan-companion-drift {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+    opacity: 0.23;
+  }
+  100% {
+    transform: scale(1.045) translate3d(-0.6%, -0.8%, 0);
+    opacity: 0.34;
+  }
+}
+
+@media (max-width: 640px) {
+  .panuphan-ai-companion-wallpaper {
+    background-size: auto 78%;
+    background-position: 72% 42%;
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panuphan-ai-companion-wallpaper {
+    animation: none;
+    transform: none;
+    will-change: auto;
+  }
+}

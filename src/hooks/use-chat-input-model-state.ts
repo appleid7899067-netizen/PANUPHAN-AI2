@@ -14,6 +14,7 @@ import {
   useAcpSessionEffort,
   useAcpSessionModels,
 } from "#/hooks/query/use-acp-session-models";
+import { useReasoningSessionEffort } from "#/hooks/query/use-reasoning-session-effort";
 import {
   ACP_CUSTOM_PRESET_KEY,
   acpEffortOf,
@@ -43,6 +44,17 @@ export interface ChatInputModelState {
   selectedEffort: string | null;
   /** The effort row's Agent default chip, or null when it isn't offered. */
   agentDefaultEffortLabel: string | null;
+  /** Effort levels the open native conversation's model offers; empty hides the chips. */
+  nativeEffortChoices: ACPEffortChoice[];
+  /** The native effort currently applied; null is the agent's own default. */
+  nativeSelectedEffort: string | null;
+  /** Whether the native effort chips are offered (live native conversation). */
+  showNativeEffortPicker: boolean;
+  /** Conversation the native effort switch applies to, or null outside one. */
+  reasoningSwitchConversationId: string | null;
+  /** Cloud runtime host for the direct effort switch; null on local backends. */
+  reasoningConversationUrl: string | null;
+  reasoningSessionApiKey: string | null;
   showAcpPicker: boolean;
   switchConversationId: string | null;
   destinationPath: AcpModelContext["destinationPath"];
@@ -114,6 +126,11 @@ export function useChatInputModelState(): ChatInputModelState {
   const sessionEffort = useAcpSessionEffort(
     isActiveAcpConversation ? conversation : null,
   );
+  // Native conversations report their model's effort levels on the
+  // conversation (or its cloud runtime); ACP conversations use sessionEffort.
+  const reasoningEffort = useReasoningSessionEffort(
+    isAcpContext ? null : conversation,
+  );
 
   const settingsAcpModel =
     typeof settings?.agent_settings?.acp_model === "string"
@@ -173,6 +190,15 @@ export function useChatInputModelState(): ChatInputModelState {
       : t(I18nKey.SETTINGS$AGENT_MODEL_AGENT_DEFAULT);
   }
 
+  // Native picker: only inside an open native conversation — a home-page
+  // pick would write the launch default (llm.reasoning_effort), which the
+  // settings page already owns.
+  const isActiveNativeConversation = !isAcpContext && !!conversationId;
+  const nativeEffortChoices = reasoningEffort.efforts;
+  const nativeSelectedEffort = reasoningEffort.currentEffort;
+  const showNativeEffortPicker =
+    isActiveNativeConversation && nativeEffortChoices.length > 0;
+
   let displayModel = currentModelId;
   if (isAcpContext) {
     displayModel =
@@ -181,6 +207,15 @@ export function useChatInputModelState(): ChatInputModelState {
       (isHomeAcp ? t(I18nKey.SETTINGS$AGENT_MODEL_AGENT_DEFAULT) : null);
     const effortLabel = labelForAcpEffort(selectedEffort, effortChoices);
     if (displayModel && effortLabel) {
+      displayModel = `${displayModel} · ${effortLabel}`;
+    }
+  }
+  if (!isAcpContext && displayModel) {
+    const effortLabel = labelForAcpEffort(
+      nativeSelectedEffort,
+      nativeEffortChoices,
+    );
+    if (effortLabel) {
       displayModel = `${displayModel} · ${effortLabel}`;
     }
   }
@@ -211,6 +246,9 @@ export function useChatInputModelState(): ChatInputModelState {
   const switchConversationId = isActiveAcpConversation
     ? (conversationId ?? null)
     : null;
+  const reasoningSwitchConversationId = isActiveNativeConversation
+    ? (conversationId ?? null)
+    : null;
 
   return {
     isAcpContext,
@@ -222,6 +260,12 @@ export function useChatInputModelState(): ChatInputModelState {
     effortChoices: showAcpPicker ? effortChoices : [],
     selectedEffort,
     agentDefaultEffortLabel,
+    nativeEffortChoices: showNativeEffortPicker ? nativeEffortChoices : [],
+    nativeSelectedEffort,
+    showNativeEffortPicker,
+    reasoningSwitchConversationId,
+    reasoningConversationUrl: conversation?.conversation_url ?? null,
+    reasoningSessionApiKey: conversation?.session_api_key ?? null,
     showAcpPicker,
     switchConversationId,
     destinationPath,

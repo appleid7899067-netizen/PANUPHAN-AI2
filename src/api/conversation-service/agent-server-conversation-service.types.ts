@@ -248,6 +248,10 @@ export interface AppConversation {
   acp_current_effort?: string | null;
   /** Effort levels the ACP session offers for its current model. */
   acp_available_efforts?: ACPEffortChoice[] | null;
+  /** Reasoning effort the native agent session reports for its current model. */
+  reasoning_current_effort?: string | null;
+  /** Effort levels the native agent's current model offers. */
+  reasoning_available_efforts?: ACPEffortChoice[] | null;
   /**
    * Server-side key-value tags from the agent-server's
    * ``ConversationInfo.tags`` (settable at creation and via

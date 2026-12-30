@@ -1062,6 +1062,24 @@ describe("toAppConversation", () => {
     ]);
   });
 
+  it("carries a native conversation's effort and the levels its model offers", () => {
+    const result = toAppConversation({
+      ...baseInfo,
+      agent: { kind: "Agent", llm: { model: "claude-sonnet-4-6" } },
+      current_effort: "high",
+      available_efforts: [{ value: "high", name: "High" }, { value: "max" }],
+    });
+
+    expect(result.reasoning_current_effort).toBe("high");
+    expect(result.reasoning_available_efforts).toEqual([
+      { value: "high", label: "High" },
+      { value: "max", label: "Max" },
+    ]);
+    // Native fields stay off ACP conversations (they read acp_* instead).
+    expect(result.acp_current_effort).toBeNull();
+    expect(result.acp_available_efforts).toBeNull();
+  });
+
   it("prefers ACP runtime model fields over configured acp_model", () => {
     const result = toAppConversation({
       ...baseInfo,

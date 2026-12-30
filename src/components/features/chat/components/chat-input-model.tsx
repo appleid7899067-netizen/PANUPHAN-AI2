@@ -5,6 +5,7 @@ import {
 } from "#/hooks/use-chat-input-model-state";
 import { useSwitchAcpModel } from "#/hooks/mutation/use-switch-acp-model";
 import { useSwitchAcpEffort } from "#/hooks/mutation/use-switch-acp-effort";
+import { useSwitchReasoningEffort } from "#/hooks/mutation/use-switch-reasoning-effort";
 import { ComboboxCaretInline } from "#/ui/combobox-caret";
 import SettingsGearIcon from "#/icons/settings-gear.svg?react";
 import CheckIcon from "#/icons/checkmark.svg?react";
@@ -22,8 +23,9 @@ import React from "react";
 
 const MODEL_LABEL_MAX_CHARS = 10;
 // ACP surfaces show the provider's human label (e.g. "Claude Opus 4.7"),
-// which is longer than a raw model id, so the inline button gets a wider cap
-// before truncating. The full string still shows in the title + popover.
+// and any surface with an effort suffix ("model \u00b7 high") is longer than
+// a raw model id, so the inline button gets a wider cap before truncating.
+// The full string still shows in the title + popover.
 const ACP_MODEL_LABEL_MAX_CHARS = 22;
 
 function truncateModelLabel(
@@ -34,6 +36,56 @@ function truncateModelLabel(
     return model;
   }
   return `${model.slice(0, maxChars)}…`;
+}
+
+interface EffortChipGroupProps {
+  label: string;
+  testIdPrefix: string;
+  options: readonly { value: string | null; label: string }[];
+  selectedEffort: string | null;
+  onSelect: (effort: string | null) => void;
+}
+
+/** The reasoning-effort chip row shared by the ACP and native pickers. */
+function EffortChipGroup({
+  label,
+  testIdPrefix,
+  options,
+  selectedEffort,
+  onSelect,
+}: EffortChipGroupProps) {
+  return (
+    <li role="presentation" className="px-2 pt-2 pb-1">
+      <Typography.Text className="text-2xs font-medium text-text-dim uppercase tracking-wide leading-4">
+        {label}
+      </Typography.Text>
+      <div
+        role="group"
+        aria-label={label}
+        className="mt-1 flex flex-wrap gap-1"
+      >
+        {options.map((option) => (
+          <button
+            key={option.value ?? ""}
+            type="button"
+            data-testid={`${testIdPrefix}-${option.value ?? "agent-default"}`}
+            aria-pressed={option.value === selectedEffort}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onSelect(option.value);
+            }}
+            className={cn(
+              "rounded-pill border border-border px-2 text-xs leading-5 text-foreground hover:bg-interactive-hover transition-colors",
+              option.value === selectedEffort && "bg-interactive-hover",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </li>
+  );
 }
 
 interface ChatInputModelMenuContentProps {
@@ -54,6 +106,7 @@ export function ChatInputModelMenuContent({
   const { t } = useTranslation("openhands");
   const switchAcpModel = useSwitchAcpModel();
   const switchAcpEffort = useSwitchAcpEffort();
+  const switchReasoningEffort = useSwitchReasoningEffort();
   const hasModelRows = model.showAcpPicker || Boolean(model.displayModel);
   // Locked-to-Cloud blocks the Canvas settings pages this links to (OHE-3457).
   const showSettingsLink = getLockedCloudHost() === null;
@@ -84,6 +137,21 @@ export function ChatInputModelMenuContent({
       switchAcpEffort.mutate({
         conversationId: model.switchConversationId,
         effort,
+      });
+    }
+    onClose();
+  };
+
+  const handleSelectNativeEffort = (effort: string | null) => {
+    if (
+      effort !== model.nativeSelectedEffort &&
+      model.reasoningSwitchConversationId
+    ) {
+      switchReasoningEffort.mutate({
+        conversationId: model.reasoningSwitchConversationId,
+        effort,
+        conversationUrl: model.reasoningConversationUrl,
+        sessionApiKey: model.reasoningSessionApiKey,
       });
     }
     onClose();
@@ -140,45 +208,38 @@ export function ChatInputModelMenuContent({
             );
           })}
           {model.effortChoices.length > 0 && (
-            <li role="presentation" className="px-2 pt-2 pb-1">
-              <Typography.Text className="text-2xs font-medium text-text-dim uppercase tracking-wide leading-4">
-                {t(I18nKey.SCHEMA$LLM$REASONING_EFFORT$LABEL)}
-              </Typography.Text>
-              <div
-                role="group"
-                aria-label={t(I18nKey.SCHEMA$LLM$REASONING_EFFORT$LABEL)}
-                className="mt-1 flex flex-wrap gap-1"
-              >
-                {effortOptions.map((option) => (
-                  <button
-                    key={option.value ?? ""}
-                    type="button"
-                    data-testid={`chat-input-acp-effort-option-${option.value ?? "agent-default"}`}
-                    aria-pressed={option.value === model.selectedEffort}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      handleSelectAcpEffort(option.value);
-                    }}
-                    className={cn(
-                      "rounded-pill border border-border px-2 text-xs leading-5 text-foreground hover:bg-interactive-hover transition-colors",
-                      option.value === model.selectedEffort &&
-                        "bg-interactive-hover",
-                    )}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </li>
+            <EffortChipGroup
+              label={t(I18nKey.SCHEMA$LLM$REASONING_EFFORT$LABEL)}
+              testIdPrefix="chat-input-acp-effort-option"
+              options={effortOptions}
+              selectedEffort={model.selectedEffort}
+              onSelect={handleSelectAcpEffort}
+            />
           )}
         </>
       ) : model.displayModel ? (
-        <li className="text-sm">
-          <div className="p-2 leading-5 text-foreground break-all">
-            {model.displayModel}
-          </div>
-        </li>
+        <>
+          <li className="text-sm">
+            <div className="p-2 leading-5 text-foreground break-all">
+              {model.displayModel}
+            </div>
+          </li>
+          {model.showNativeEffortPicker && (
+            <EffortChipGroup
+              label={t(I18nKey.SCHEMA$LLM$REASONING_EFFORT$LABEL)}
+              testIdPrefix="chat-input-reasoning-effort-option"
+              options={[
+                {
+                  value: null,
+                  label: t(I18nKey.SETTINGS$AGENT_MODEL_AGENT_DEFAULT),
+                },
+                ...model.nativeEffortChoices,
+              ]}
+              selectedEffort={model.nativeSelectedEffort}
+              onSelect={handleSelectNativeEffort}
+            />
+          )}
+        </>
       ) : null}
       {showSettingsLink && hasModelRows && <Divider inset={dividerInset} />}
       {showSettingsLink && (
@@ -220,7 +281,9 @@ export function ChatInputModel() {
 
   const truncatedModelLabel = truncateModelLabel(
     model.displayModel,
-    model.isAcpContext ? ACP_MODEL_LABEL_MAX_CHARS : MODEL_LABEL_MAX_CHARS,
+    model.isAcpContext || model.nativeSelectedEffort
+      ? ACP_MODEL_LABEL_MAX_CHARS
+      : MODEL_LABEL_MAX_CHARS,
   );
 
   return (

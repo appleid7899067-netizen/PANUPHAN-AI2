@@ -483,6 +483,10 @@ export function toAppConversation(
     acp_available_efforts: isAcp
       ? toAcpEffortChoices(info.available_efforts)
       : null,
+    reasoning_current_effort: isAcp ? null : (info.current_effort ?? null),
+    reasoning_available_efforts: isAcp
+      ? null
+      : toAcpEffortChoices(info.available_efforts),
     tags: info.tags ?? null,
     launched_agent_profile: info.launched_agent_profile ?? null,
     // Chip path: omit ``providerDefault`` so that when no concrete model

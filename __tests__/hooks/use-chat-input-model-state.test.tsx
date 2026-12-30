@@ -71,6 +71,22 @@ vi.mock("#/hooks/query/use-acp-session-models", () => ({
   }),
 }));
 
+vi.mock("#/hooks/query/use-reasoning-session-effort", () => ({
+  useReasoningSessionEffort: (
+    conversation:
+      | {
+          reasoning_available_efforts?: unknown[] | null;
+          reasoning_current_effort?: string | null;
+        }
+      | null
+      | undefined,
+  ) => ({
+    efforts: conversation?.reasoning_available_efforts ?? [],
+    currentEffort: conversation?.reasoning_current_effort ?? null,
+  }),
+  REASONING_SESSION_RUNTIME_QUERY_KEY: "reasoning-session-runtime",
+}));
+
 const NO_LIVE_MODELS = { models: [], defaultModelId: null };
 const CLAUDE_MODELS = [
   { id: "default", label: "Default (recommended)" },
@@ -284,7 +300,43 @@ describe("useChatInputModelState", () => {
     expect(result.current.showAcpPicker).toBe(false);
     // switchConversationId is ACP-only — null for native conversations.
     expect(result.current.switchConversationId).toBeNull();
+    // No effort levels reported → no native picker, but the live-switch
+    // target is still the open conversation.
+    expect(result.current.showNativeEffortPicker).toBe(false);
+    expect(result.current.reasoningSwitchConversationId).toBe("c1");
     expect(result.current.destinationPath).toBe("/agents");
+  });
+
+  it("non-ACP active: exposes the conversation's effort levels and switch target", () => {
+    useActiveConversationMock.mockReturnValue({
+      data: {
+        conversation_id: "c1",
+        llm_model: "openai/gpt-5",
+        reasoning_current_effort: "high",
+        reasoning_available_efforts: [
+          { value: "low", label: "Low" },
+          { value: "high", label: "High" },
+        ],
+        conversation_url: "https://sandbox.example",
+        session_api_key: "session-key",
+      },
+    });
+    useOptionalConversationIdMock.mockReturnValue({ conversationId: "c1" });
+
+    const { result } = renderHook(() => useChatInputModelState());
+
+    expect(result.current.showNativeEffortPicker).toBe(true);
+    expect(result.current.nativeEffortChoices).toEqual([
+      { value: "low", label: "Low" },
+      { value: "high", label: "High" },
+    ]);
+    expect(result.current.nativeSelectedEffort).toBe("high");
+    expect(result.current.reasoningSwitchConversationId).toBe("c1");
+    expect(result.current.reasoningConversationUrl).toBe(
+      "https://sandbox.example",
+    );
+    expect(result.current.reasoningSessionApiKey).toBe("session-key");
+    expect(result.current.displayModel).toBe("openai/gpt-5 \u00b7 High");
   });
 
   it("non-ACP: falls back to settings.llm_model when the conversation has none", () => {

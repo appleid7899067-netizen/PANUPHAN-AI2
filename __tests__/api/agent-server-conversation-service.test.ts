@@ -43,6 +43,7 @@ const {
   mockUpdateConversation,
   mockForkConversation,
   mockGetEvent,
+  mockSwitchReasoningEffort,
   mockSwitchAcpModel,
   mockVSCodeGetUrl,
   mockVSCodeGetStatus,
@@ -70,6 +71,7 @@ const {
   mockUpdateConversation: vi.fn(),
   mockForkConversation: vi.fn(),
   mockGetEvent: vi.fn(),
+  mockSwitchReasoningEffort: vi.fn(),
   mockSwitchAcpModel: vi.fn(),
   mockVSCodeGetUrl: vi.fn(),
   mockVSCodeGetStatus: vi.fn(),
@@ -241,6 +243,7 @@ describe("AgentServerConversationService", () => {
     mockUpdateConversation.mockReset();
     mockForkConversation.mockReset();
     mockGetEvent.mockReset();
+    mockSwitchReasoningEffort.mockReset();
     mockSwitchAcpModel.mockReset();
     mockVSCodeGetUrl.mockReset();
     mockVSCodeGetStatus.mockReset();
@@ -273,6 +276,7 @@ describe("AgentServerConversationService", () => {
       updateConversation: mockUpdateConversation,
       forkConversation: mockForkConversation,
       getEvent: mockGetEvent,
+      switchReasoningEffort: mockSwitchReasoningEffort,
       switchAcpModel: mockSwitchAcpModel,
       switchProfile: mockSwitchProfile,
       switchLLM: mockSwitchLLM,
@@ -3840,6 +3844,69 @@ describe("AgentServerConversationService", () => {
         "/api/v1/app-conversations/conv-cloud/switch_acp_effort",
       );
       expect(requests[0].body).toEqual({ effort: "high" });
+    });
+
+    it("switches a native conversation's reasoning effort on a local backend", async () => {
+      mockSwitchReasoningEffort.mockResolvedValue(undefined);
+
+      await AgentServerConversationService.switchReasoningEffort(
+        "conv-1",
+        "high",
+      );
+
+      expect(mockSwitchReasoningEffort).toHaveBeenCalledWith("conv-1", "high");
+    });
+
+    it("clears a native reasoning-effort override with null", async () => {
+      mockSwitchReasoningEffort.mockResolvedValue(undefined);
+
+      await AgentServerConversationService.switchReasoningEffort(
+        "conv-1",
+        null,
+      );
+
+      expect(mockSwitchReasoningEffort).toHaveBeenCalledWith("conv-1", null);
+    });
+
+    it("switches a cloud conversation's effort on its runtime sandbox directly", async () => {
+      setRegisteredBackends([cloudBackend]);
+      setActiveSelection({ backendId: cloudBackend.id });
+      mockSwitchReasoningEffort.mockResolvedValue(undefined);
+
+      await AgentServerConversationService.switchReasoningEffort(
+        "conv-cloud",
+        "low",
+        {
+          conversationUrl: "https://sandbox.example",
+          sessionApiKey: "session-key",
+        },
+      );
+
+      expect(mockSwitchReasoningEffort).toHaveBeenCalledWith(
+        "conv-cloud",
+        "low",
+      );
+      // The direct-host client is built from the runtime coordinates,
+      // not the app-server proxy the ACP switch uses.
+      expect(vi.mocked(ConversationClient)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          host: expect.stringContaining("sandbox.example"),
+          apiKey: "session-key",
+        }),
+      );
+    });
+
+    it("refuses a cloud reasoning-effort switch without a runtime URL", async () => {
+      setRegisteredBackends([cloudBackend]);
+      setActiveSelection({ backendId: cloudBackend.id });
+
+      await expect(
+        AgentServerConversationService.switchReasoningEffort(
+          "conv-cloud",
+          "low",
+        ),
+      ).rejects.toThrow("requires a conversation URL");
+      expect(mockSwitchReasoningEffort).not.toHaveBeenCalled();
     });
   });
 

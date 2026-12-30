@@ -6,7 +6,10 @@ import {
   setRegisteredBackends,
 } from "#/api/backend-registry/active-store";
 import type { Backend } from "#/api/backend-registry/types";
-import { uploadFilesToConversation } from "#/api/conversation-file-upload.api";
+import {
+  resolveConversationRuntime,
+  uploadFilesToConversation,
+} from "#/api/conversation-file-upload.api";
 import { clearAgentServerHomeDirCache } from "#/api/agent-server-home";
 
 const fileUploadMock = vi.fn();
@@ -57,7 +60,9 @@ describe("uploadFilesToConversation", () => {
     batchGetCloudConversations.mockReset();
     getHomeMock.mockReset();
     getHomeMock.mockResolvedValue({ home: "/Users/test" });
-    getConversationMock.mockResolvedValue({workspace: {working_dir: "workspace/project"}});
+    getConversationMock.mockResolvedValue({
+      workspace: { working_dir: "workspace/project" },
+    });
   });
 
   it("stops before uploading if the organization changes during runtime lookup", async () => {
@@ -81,6 +86,35 @@ describe("uploadFilesToConversation", () => {
     expect(fileUploadMock).not.toHaveBeenCalled();
   });
 
+  it("waits for cloud runtime credentials instead of failing on first lag", async () => {
+    setRegisteredBackends([cloudBackend]);
+    setActiveSelection({ backendId: cloudBackend.id, orgId: "original" });
+    batchGetCloudConversations
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "conv-1" }])
+      .mockResolvedValue([
+        {
+          id: "conv-1",
+          conversation_url:
+            "https://runtime.example.test/api/conversations/conv-1",
+          session_api_key: "fixture",
+        },
+      ]);
+
+    vi.useFakeTimers();
+    try {
+      const resolving = resolveConversationRuntime("conv-1");
+      await vi.advanceTimersByTimeAsync(2_000);
+      await expect(resolving).resolves.toEqual({
+        conversationUrl:
+          "https://runtime.example.test/api/conversations/conv-1",
+        sessionApiKey: "fixture",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("does not upload after an environment switch while resolving the upload path", async () => {
     setRegisteredBackends([cloudBackend]);
     setActiveSelection({ backendId: cloudBackend.id, orgId: "original" });
@@ -93,9 +127,13 @@ describe("uploadFilesToConversation", () => {
         workspace: { working_dir: "workspace/project" },
       },
     ]);
-    getHomeMock.mockImplementation(async () => {
+    // The org switch lands while the runtime conversation (and thus the
+    // upload working dir) is being resolved — before any bytes upload.
+    // (Cloud path resolution no longer round-trips home, so the switch is
+    // staged on the runtime lookup instead.)
+    getConversationMock.mockImplementation(async () => {
       setActiveSelection({ backendId: cloudBackend.id, orgId: "other" });
-      return { home: "/home/test" };
+      return { workspace: { working_dir: "workspace/project" } };
     });
     const result = await uploadFilesToConversation("conv-1", [
       makeFile("notes.txt"),
@@ -165,7 +203,9 @@ describe("uploadFilesToConversation", () => {
   });
 
   it("uploads cloud conversations against the provisioned runtime URL", async () => {
-    getConversationMock.mockResolvedValue({workspace: {working_dir: "/workspace/project"}});
+    getConversationMock.mockResolvedValue({
+      workspace: { working_dir: "/workspace/project" },
+    });
     setRegisteredBackends([cloudBackend]);
     setActiveSelection({ backendId: cloudBackend.id });
     batchGetCloudConversations.mockResolvedValue([
@@ -201,15 +241,50 @@ describe("uploadFilesToConversation", () => {
     setRegisteredBackends([cloudBackend]);
     setActiveSelection({ backendId: cloudBackend.id });
     const id = "1717df5963ee43bfb32a83428d3efdc8";
-    batchGetCloudConversations.mockResolvedValue([{
-      id, conversation_url: `https://runtime.example.test/api/conversations/${id}`,
-      session_api_key: "fixture",
-    }]);
-    getConversationMock.mockResolvedValue({workspace: {working_dir: "/workspace/project/actual"}});
+    batchGetCloudConversations.mockResolvedValue([
+      {
+        id,
+        conversation_url: `https://runtime.example.test/api/conversations/${id}`,
+        session_api_key: "fixture",
+      },
+    ]);
+    getConversationMock.mockResolvedValue({
+      workspace: { working_dir: "/workspace/project/actual" },
+    });
     await uploadFilesToConversation(id, [makeFile("notes.txt")]);
     expect(fileUploadMock).toHaveBeenCalledWith(
-      expect.objectContaining({name: "notes.txt"}), "/workspace/project/actual/notes.txt",
+      expect.objectContaining({ name: "notes.txt" }),
+      "/workspace/project/actual/notes.txt",
     );
+  });
+
+  it("anchors a relative cloud working dir at the filesystem root, not the sandbox home", async () => {
+    getConversationMock.mockResolvedValue({
+      workspace: { working_dir: "workspace/project/actual" },
+    });
+    setRegisteredBackends([cloudBackend]);
+    setActiveSelection({ backendId: cloudBackend.id });
+    batchGetCloudConversations.mockResolvedValue([
+      {
+        id: "conv-1",
+        conversation_url:
+          "https://runtime.example.test/api/conversations/conv-1",
+        session_api_key: "fixture",
+        workspace: { working_dir: "workspace/project/actual" },
+      },
+    ]);
+
+    await uploadFilesToConversation("conv-1", [makeFile("photo.png")]);
+
+    // `/workspace/project/...` is inside the containment the runtime's
+    // download endpoint enforces; a home-anchored `/Users/test/...` upload
+    // could be written but never read back ("outside the conversation
+    // workspace").
+    expect(fileUploadMock).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "photo.png" }),
+      "/workspace/project/actual/photo.png",
+    );
+    expect(getHomeMock).not.toHaveBeenCalled();
   });
 
   it("uploads using only the basename of user-provided file names", async () => {
@@ -230,7 +305,11 @@ describe("uploadFilesToConversation", () => {
   it("uses the conversation session key and reports per-file failures", async () => {
     fileUploadMock
       .mockResolvedValueOnce(undefined)
-      .mockRejectedValueOnce(new Error("too large"));
+      // A 400 is the server rejecting the file itself — not transient, so
+      // the upload is reported skipped without a retry.
+      .mockRejectedValueOnce(
+        Object.assign(new Error("too large"), { status: 400 }),
+      );
 
     const result = await uploadFilesToConversation(
       "conv-1",
@@ -245,6 +324,26 @@ describe("uploadFilesToConversation", () => {
       uploaded_files: ["ok.txt"],
       skipped_files: [{ name: "bad.txt", reason: "too large" }],
     });
+  });
+
+  it("retries a transient upload failure once before succeeding", async () => {
+    fileUploadMock
+      .mockRejectedValueOnce(
+        Object.assign(new Error("gateway blip"), { status: 502 }),
+      )
+      .mockResolvedValueOnce(undefined);
+
+    const result = await uploadFilesToConversation(
+      "conv-1",
+      [makeFile("retry.txt")],
+      { id: "conv-1", session_api_key: "session-key" } as never,
+    );
+
+    expect(result).toEqual({
+      uploaded_files: ["retry.txt"],
+      skipped_files: [],
+    });
+    expect(fileUploadMock).toHaveBeenCalledTimes(2);
   });
 
   it("uploads files in bounded batches", async () => {

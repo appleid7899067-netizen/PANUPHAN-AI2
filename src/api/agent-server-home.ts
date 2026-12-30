@@ -82,6 +82,18 @@ export function clearAgentServerHomeDirCache(): void {
   homeDirCache.clear();
 }
 
+export interface ResolveAbsolutePathOptions {
+  /**
+   * Anchor relative paths at the filesystem root (`/workspace/project/...`)
+   * instead of the agent-server's home dir. For cloud sandboxes, whose
+   * workspace lives at the root and whose home (`/root`) sits outside the
+   * workspace containment the file-download endpoint enforces — a
+   * home-anchored upload succeeds but every later read 404s with "Path is
+   * outside the conversation workspace."
+   */
+  anchorRelativeAtRoot?: boolean;
+}
+
 /**
  * Resolve a (possibly relative) working dir to an absolute path the
  * agent-server's file APIs will accept.
@@ -102,12 +114,16 @@ export function clearAgentServerHomeDirCache(): void {
 export async function resolveAbsoluteAgentServerPath(
   workingDir: string,
   overrides: AgentServerClientOverrides = {},
+  options: ResolveAbsolutePathOptions = {},
 ): Promise<string> {
   const trimmed = workingDir.replace(/[/\\]+$/, "");
   if (!trimmed) {
     return getAgentServerHomeDir(overrides);
   }
   if (isAbsolutePath(trimmed)) return trimmed;
+  if (options.anchorRelativeAtRoot) {
+    return `/${trimmed.replace(/\\/g, "/")}`;
+  }
 
   const home = await getAgentServerHomeDir(overrides);
   return joinPath(home, trimmed);

@@ -42,11 +42,18 @@ async function prepareApp() {
   ]);
 
   if (shouldStartMockWorker()) {
-    const { worker } = await import("./mocks/browser");
+    const [{ worker }, { installMockBot }] = await Promise.all([
+      import("./mocks/browser"),
+      import("./mocks/mock-bot"),
+    ]);
 
     await worker.start({
       onUnhandledFrame: "bypass",
     });
+
+    // Preview-only fake agent: streams replies into the event store so mock
+    // mode behaves like a live conversation (see mocks/mock-bot.ts).
+    installMockBot(worker);
   }
 
   if (import.meta.env.DEV) {

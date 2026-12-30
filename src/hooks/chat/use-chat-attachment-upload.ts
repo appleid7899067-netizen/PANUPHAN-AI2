@@ -8,6 +8,7 @@ import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { validateFiles } from "#/utils/file-validation";
 import { processFiles, processImages } from "#/utils/file-processing";
 import { useConversationStore } from "#/stores/conversation-store";
+import { normalizeImageAttachments } from "#/utils/normalize-image-attachments";
 
 /**
  * Shared attachment pipeline for home and conversation chat inputs.
@@ -23,22 +24,35 @@ export function useChatAttachmentUpload() {
     addImageLoading,
     removeImageLoading,
     markImagesAsPasted,
+    markImagesAsUploadAsFile,
   } = useConversationStore();
 
   const handleUpload = useCallback(
     async (selectedFiles: File[], _options?: ChatAttachmentUploadOptions) => {
-      const validation = validateFiles(selectedFiles, [...images, ...files]);
+      const validFiles = selectedFiles.filter((f) => !isFileImage(f));
+      const rawImages = selectedFiles.filter((f) => isFileImage(f));
+
+      // Shrink/convert oversized photos before validating, so real camera
+      // photos are not rejected by the size limit meant for raw embeds.
+      // Images the browser cannot decode are marked upload-as-file.
+      const { files: validImages, uploadAsFileNames } =
+        await normalizeImageAttachments(rawImages);
+
+      const validation = validateFiles(
+        [...validFiles, ...validImages],
+        [...images, ...files],
+      );
 
       if (!validation.isValid) {
         displayErrorToast(`Error: ${validation.errorMessage}`);
         return;
       }
 
-      const validFiles = selectedFiles.filter((f) => !isFileImage(f));
-      const validImages = selectedFiles.filter((f) => isFileImage(f));
-
       if (validImages.length > 0) {
         markImagesAsPasted(validImages.map((image) => image.name));
+      }
+      if (uploadAsFileNames.length > 0) {
+        markImagesAsUploadAsFile(uploadAsFileNames);
       }
 
       validFiles.forEach((file) => addFileLoading(file.name));
@@ -95,6 +109,7 @@ export function useChatAttachmentUpload() {
       addImageLoading,
       removeImageLoading,
       markImagesAsPasted,
+      markImagesAsUploadAsFile,
     ],
   );
 

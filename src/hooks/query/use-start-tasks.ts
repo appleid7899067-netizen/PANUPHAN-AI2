@@ -11,6 +11,9 @@ import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useConversationLaunchStore } from "#/stores/conversation-launch-store";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { isRetryableError } from "#/api/with-retry";
+import { getStartupPollIntervalMs } from "./startup-poll-interval";
+
+const pollingStartedAt = new WeakMap<object, number>();
 
 function combineStartTaskQueries(
   queries: UseQueryResult<AppConversationStartTask | null>[],
@@ -67,12 +70,17 @@ export const useStartTasks = (
           task.status !== "ERROR"
         )
           return 500;
-        return query.state.status === "error" ||
+        if (
+          query.state.status === "error" ||
           !task ||
           task.status === "READY" ||
           task.status === "ERROR"
-          ? false
-          : 3000;
+        ) {
+          return false;
+        }
+        const startedAt = pollingStartedAt.get(query) ?? Date.now();
+        pollingStartedAt.set(query, startedAt);
+        return getStartupPollIntervalMs(Date.now() - startedAt);
       },
     })),
   });

@@ -2,8 +2,9 @@ import { assertActiveEnvironment } from "#/utils/assert-active-environment";
 import { RemoteWorkspace } from "@openhands/typescript-client/workspace/remote-workspace";
 import { ConversationClient } from "@openhands/typescript-client/clients";
 import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
+import { isRetryableError } from "#/api/with-retry";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
-import { batchGetCloudConversations } from "#/api/cloud/conversation-service.api";
+import { waitForCloudConversationRuntime } from "#/api/cloud/conversation-runtime";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 import type { FileUploadSuccessResponse } from "#/api/open-hands.types";
 import {
@@ -40,11 +41,9 @@ export async function resolveConversationRuntime(
   }
 
   if (getActiveBackend().backend.kind === "cloud") {
-    const [conversation] = await batchGetCloudConversations([conversationId]);
-    return {
-      conversationUrl: conversation?.conversation_url?.trim() ?? null,
-      sessionApiKey: conversation?.session_api_key?.trim() ?? null,
-    };
+    // Poll briefly: a just-READY sandbox may not have published its
+    // runtime coordinates to the App API yet.
+    return waitForCloudConversationRuntime(conversationId);
   }
 
   return { conversationUrl: null, sessionApiKey: null };
@@ -75,12 +74,12 @@ export async function uploadFilesToConversation(
   conversationId: string,
   files: File[],
   currentConversation?: AppConversation | null,
+  prefetchedRuntime?: ConversationRuntimeContext | null,
 ): Promise<FileUploadSuccessResponse> {
   const environment = getActiveBackend();
-  const runtime = await resolveConversationRuntime(
-    conversationId,
-    currentConversation,
-  );
+  const runtime =
+    prefetchedRuntime ??
+    (await resolveConversationRuntime(conversationId, currentConversation));
   assertActiveEnvironment(environment);
   const isCloud = environment.backend.kind === "cloud";
 
@@ -101,7 +100,20 @@ export async function uploadFilesToConversation(
     const conversation = await new ConversationClient(
       getAgentServerClientOptions({ conversationId, ...cloudRuntime }),
     ).getConversation(conversationId);
-    assertActiveEnvironment(environment);
+    try {
+      assertActiveEnvironment(environment);
+    } catch (error) {
+      // The org/backend switched while the runtime lookup was in flight:
+      // report every file as skipped (same shape as a per-file upload
+      // failure) instead of throwing mid-send.
+      return {
+        uploaded_files: [],
+        skipped_files: files.map((file) => ({
+          name: file.name,
+          reason: error instanceof Error ? error.message : "Upload failed",
+        })),
+      };
+    }
     const workspace = conversation.workspace;
     if (
       !workspace ||
@@ -118,6 +130,12 @@ export async function uploadFilesToConversation(
       workingDir: workspace.working_dir,
       conversationUrl: cloudRuntime.conversationUrl,
       sessionApiKey: cloudRuntime.sessionApiKey,
+      // Cloud sandboxes report a relative working dir (`workspace/project`)
+      // but their workspace root is at the filesystem root, while the
+      // sandbox home (`/root`) is outside it. Home-anchoring would upload
+      // successfully yet make every later file read fail with "Path is
+      // outside the conversation workspace."
+      anchorRelativeAtRoot: true,
     });
   }
 
@@ -141,8 +159,15 @@ async function uploadFilesToRuntime(options: {
   workingDir: string;
   conversationUrl: string | null;
   sessionApiKey: string | null;
+  anchorRelativeAtRoot?: boolean;
 }): Promise<FileUploadSuccessResponse> {
-  const { files, workingDir, conversationUrl, sessionApiKey } = options;
+  const {
+    files,
+    workingDir,
+    conversationUrl,
+    sessionApiKey,
+    anchorRelativeAtRoot,
+  } = options;
   const environment = getActiveBackend();
   const workspace = new RemoteWorkspace(
     getAgentServerClientOptions({
@@ -154,29 +179,51 @@ async function uploadFilesToRuntime(options: {
   );
 
   const uploadFile = async (file: File) => {
-    try {
+    const reasonOf = (error: unknown) =>
+      error instanceof Error ? error.message : "Upload failed";
+    const attemptUpload = async () => {
       const safeName = getSafeUploadFileName(file.name);
-      // @spec WUP-001 — Build an absolute upload path that's anchored against
-      // the agent-server's home dir (when `workingDir` is relative) instead
-      // of the filesystem root. Without this, default conversations whose
-      // working_dir is `workspace/project/<hex>` (relative) land at
-      // `/workspace/project/<hex>/...` on the agent-server, which on macOS
-      // and fresh containers is a read-only mount.
-      const uploadPath = await buildWorkspaceUploadPath(file.name, workingDir, {
-        conversationUrl,
-        sessionApiKey,
-      });
+      // @spec WUP-001 — Build an absolute upload path anchored against the
+      // agent-server's home dir (when `workingDir` is relative) instead of
+      // the filesystem root, so default local conversations land somewhere
+      // writable. Cloud uploads pass `anchorRelativeAtRoot` instead: their
+      // workspace root is `/workspace/project`, and a home-anchored path
+      // (`/root/workspace/project/...`) is outside the containment the
+      // download endpoint enforces, so the file could never be read back.
+      const uploadPath = await buildWorkspaceUploadPath(
+        file.name,
+        workingDir,
+        {
+          conversationUrl,
+          sessionApiKey,
+        },
+        { anchorRelativeAtRoot },
+      );
       assertActiveEnvironment(environment);
       await workspace.fileUpload(file, uploadPath);
-      return { uploadedFile: safeName, skippedFile: null };
+      return safeName;
+    };
+    try {
+      return { uploadedFile: await attemptUpload(), skippedFile: null };
     } catch (error) {
-      return {
-        uploadedFile: null,
-        skippedFile: {
-          name: file.name,
-          reason: error instanceof Error ? error.message : "Upload failed",
-        },
-      };
+      // One retry for transient failures (network blip, runtime briefly
+      // unavailable) before the file is reported as skipped.
+      if (!isRetryableError(error)) {
+        return {
+          uploadedFile: null,
+          skippedFile: { name: file.name, reason: reasonOf(error) },
+        };
+      }
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        assertActiveEnvironment(environment);
+        return { uploadedFile: await attemptUpload(), skippedFile: null };
+      } catch (retryError) {
+        return {
+          uploadedFile: null,
+          skippedFile: { name: file.name, reason: reasonOf(retryError) },
+        };
+      }
     }
   };
 

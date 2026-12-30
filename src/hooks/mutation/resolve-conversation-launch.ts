@@ -55,6 +55,15 @@ export interface ResolveConversationLaunchOptions {
   llmProfile?: string | null;
 }
 
+/**
+ * How long launch-time profile reads may reuse the query cache. Home has
+ * usually just fetched these for its pickers; without a stale window the
+ * create path refetched them on every submit (the query default is a 0ms
+ * staleTime), adding round-trips before the conversation POST. 30s keeps
+ * a profile switch made elsewhere visible again quickly.
+ */
+export const LAUNCH_CACHE_STALE_TIME_MS = 30_000;
+
 /** Decide which agent profile and LLM a new conversation launches with. */
 export async function resolveConversationLaunch(
   options: ResolveConversationLaunchOptions,
@@ -73,6 +82,7 @@ export async function resolveConversationLaunch(
       queryKey: [...AGENT_PROFILES_QUERY_KEYS.all, backendId, orgId],
       queryFn: AgentProfilesService.listProfiles,
       ...AGENT_PROFILES_RETRY_OPTIONS,
+      staleTime: LAUNCH_CACHE_STALE_TIME_MS,
       // A failure here rejects the launch, which reports it.
       meta: { disableToast: true },
     });
@@ -116,18 +126,45 @@ export async function resolveConversationLaunch(
     };
   }
 
+  // The LLM-profile list and the profile detail are independent reads;
+  // fetch them concurrently so a cold cache costs one round-trip of
+  // latency before creation, not two back to back. The list is awaited
+  // rather than read from a render snapshot: a send fired before the
+  // home query resolves must still validate the profile's LLM ref.
+  const needsLlmList =
+    profile?.agent_kind === "openhands" && !!profile.llm_profile_ref;
+  const [llm, detail] = await Promise.all([
+    needsLlmList
+      ? queryClient
+          .ensureQueryData({
+            queryKey: [...LLM_PROFILES_QUERY_KEYS.all, backendId, orgId],
+            queryFn: ProfilesService.listProfiles,
+            retry: false,
+            staleTime: LAUNCH_CACHE_STALE_TIME_MS,
+            meta: { disableToast: true },
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
+    profile
+      ? queryClient
+          .fetchQuery({
+            queryKey: AGENT_PROFILES_QUERY_KEYS.detail(
+              backendId,
+              orgId,
+              profile.name,
+            ),
+            queryFn: () => AgentProfilesService.getProfile(profile.name),
+            ...AGENT_PROFILES_RETRY_OPTIONS,
+            staleTime: LAUNCH_CACHE_STALE_TIME_MS,
+            meta: { disableToast: true },
+          })
+          // Router and tag are extras: the server still launches the profile.
+          .catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
   let llmProfileOverride: string | undefined;
-  if (profile?.agent_kind === "openhands" && profile.llm_profile_ref) {
-    // Await the list rather than a render snapshot: a send fired before the
-    // LLM-profile query loads must still validate the ref.
-    const llm = await queryClient
-      .ensureQueryData({
-        queryKey: [...LLM_PROFILES_QUERY_KEYS.all, backendId, orgId],
-        queryFn: ProfilesService.listProfiles,
-        retry: false,
-        meta: { disableToast: true },
-      })
-      .catch(() => null);
+  if (needsLlmList && profile) {
     const llmProfileExists =
       llm?.profiles.some((p) => p.name === profile.llm_profile_ref) ?? false;
     // A profile runs its own LLM, which the home pill shows; `default`'s is the
@@ -146,21 +183,6 @@ export async function resolveConversationLaunch(
     }
   }
 
-  const detail = profile
-    ? await queryClient
-        .fetchQuery({
-          queryKey: AGENT_PROFILES_QUERY_KEYS.detail(
-            backendId,
-            orgId,
-            profile.name,
-          ),
-          queryFn: () => AgentProfilesService.getProfile(profile.name),
-          ...AGENT_PROFILES_RETRY_OPTIONS,
-          meta: { disableToast: true },
-        })
-        // Router and tag are extras: the server still launches the profile.
-        .catch(() => null)
-    : null;
   const stored = detail?.profile;
 
   return {
@@ -194,6 +216,7 @@ async function cloudFallsBackToDefault(
       queryKey: [...LLM_PROFILES_QUERY_KEYS.all, backendId, orgId],
       queryFn: ProfilesService.listProfiles,
       retry: false,
+      staleTime: LAUNCH_CACHE_STALE_TIME_MS,
       meta: { disableToast: true },
     })
     .catch(() => null);
@@ -209,6 +232,7 @@ async function cloudFallsBackToDefault(
       ),
       queryFn: () => AgentProfilesService.getProfile(profile.name),
       ...AGENT_PROFILES_RETRY_OPTIONS,
+      staleTime: LAUNCH_CACHE_STALE_TIME_MS,
       meta: { disableToast: true },
     });
     return !Array.isArray(
@@ -257,6 +281,11 @@ export async function launchConversation(
   options: CreateConversationOptions,
 ): Promise<AppConversationStartTask> {
   const requestedEnvironment = getActiveBackend();
+  // Automation capabilities are independent of profile resolution;
+  // fetch them concurrently instead of serially after it.
+  const setupCapabilitiesPromise = options.automationSetup
+    ? resolveAutomationSetupCapabilities(context)
+    : null;
   const launch = await resolveConversationLaunch({
     ...context,
     agentProfileId,
@@ -265,10 +294,9 @@ export async function launchConversation(
   if (!context.isCloud && launch.llmProfile) {
     await assertLaunchLlmReady(launch.llmProfile);
   }
-  const setupCapabilities = options.automationSetup
+  const setupCapabilities = setupCapabilitiesPromise
     ? {
-        automationSetupCapabilities:
-          await resolveAutomationSetupCapabilities(context),
+        automationSetupCapabilities: await setupCapabilitiesPromise,
       }
     : {};
   assertActiveEnvironment(requestedEnvironment);

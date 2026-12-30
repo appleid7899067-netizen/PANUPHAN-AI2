@@ -20,7 +20,10 @@ import PluginsManagementService, {
   type InstalledPluginInfo,
 } from "#/api/plugins-management-service";
 import { PLUGINS_QUERY_KEYS } from "#/hooks/query/query-keys";
-import { launchConversation } from "#/hooks/mutation/resolve-conversation-launch";
+import {
+  launchConversation,
+  LAUNCH_CACHE_STALE_TIME_MS,
+} from "#/hooks/mutation/resolve-conversation-launch";
 import { pluginReferenceKey } from "#/utils/plugin-display";
 import {
   mergeStoredConversationMetadata,
@@ -74,7 +77,7 @@ export interface CreateConversationVariables {
 
 export const CREATE_CONVERSATION_MUTATION_KEY = ["create-conversation"];
 
-interface CreateConversationResponse {
+export interface CreateConversationResponse {
   conversation_id: string;
   session_api_key: string | null;
   url: string | null;
@@ -87,10 +90,17 @@ interface UseCreateConversationOptions {
    * mutation error toast doesn't repeat it.
    */
   disableToast?: boolean;
+  /**
+   * Override the mutation key. The home pre-warm runs creation on its own
+   * key so `useIsCreatingConversation` (keyed on the submit mutation) does
+   * not disable the composer while a sandbox warms up in the background.
+   */
+  mutationKey?: readonly string[];
 }
 
 export const useCreateConversation = ({
   disableToast = false,
+  mutationKey,
 }: UseCreateConversationOptions = {}) => {
   const queryClient = useQueryClient();
   const { trackConversationCreated } = useTracking();
@@ -113,7 +123,7 @@ export const useCreateConversation = ({
   const { data: metaProfiles } = useMetaProfiles();
 
   return useMutation({
-    mutationKey: CREATE_CONVERSATION_MUTATION_KEY,
+    mutationKey: mutationKey ?? CREATE_CONVERSATION_MUTATION_KEY,
     meta: { disableToast },
     mutationFn: async (
       variables: CreateConversationVariables,
@@ -146,6 +156,23 @@ export const useCreateConversation = ({
 
       // The active AgentProfile is the default launch profile for new
       // conversations (#3727), on both local and cloud.
+      // Start the installed-plugins read alongside the launch (local
+      // backends only — the path that snapshots plugins below): it does
+      // not depend on the new conversation, and the launch round-trip
+      // usually covers it, so opening the chat no longer waits on it.
+      const installedPluginsPromise =
+        backend.kind !== "cloud"
+          ? queryClient
+              .ensureQueryData({
+                // Same key `usePlugins` writes. Unscoped, this served the previous
+                // backend's list and attached plugins the target server lacks.
+                queryKey: [...PLUGINS_QUERY_KEYS.installed, backend.id, orgId],
+                queryFn: () => PluginsManagementService.listInstalledPlugins(),
+                staleTime: LAUNCH_CACHE_STALE_TIME_MS,
+              })
+              .catch(() => [] as InstalledPluginInfo[])
+          : null;
+
       const conversation = await launchConversation(
         {
           queryClient,
@@ -217,17 +244,20 @@ export const useCreateConversation = ({
       const explicitPlugins = plugins?.map(toPluginCoordinates) ?? [];
       let attachedPlugins: PluginSpec[] = explicitPlugins;
       if (localConversationId) {
-        let installed: InstalledPluginInfo[] = [];
-        try {
-          installed = await queryClient.ensureQueryData({
-            // Same key `usePlugins` writes. Unscoped, this served the previous
-            // backend's list and attached plugins the target server lacks.
-            queryKey: [...PLUGINS_QUERY_KEYS.installed, backend.id, orgId],
-            queryFn: () => PluginsManagementService.listInstalledPlugins(),
-          });
-        } catch {
-          // Best-effort: never let plugin lookup block conversation creation.
-        }
+        // Best-effort: never let plugin lookup block conversation creation.
+        // The local promise was started before the launch (above) and has
+        // normally settled by now; cloud reads it here as before.
+        const installed: InstalledPluginInfo[] = installedPluginsPromise
+          ? await installedPluginsPromise
+          : await queryClient
+              .ensureQueryData({
+                // Same key `usePlugins` writes. Unscoped, this served the previous
+                // backend's list and attached plugins the target server lacks.
+                queryKey: [...PLUGINS_QUERY_KEYS.installed, backend.id, orgId],
+                queryFn: () => PluginsManagementService.listInstalledPlugins(),
+                staleTime: LAUNCH_CACHE_STALE_TIME_MS,
+              })
+              .catch(() => [] as InstalledPluginInfo[]);
         const seen = new Set(explicitPlugins.map(pluginReferenceKey));
         const enabledInstalled = installed
           .filter((plugin) => plugin.enabled)

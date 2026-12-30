@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("#/components/features/chat/utils/chat-input.utils", () => ({
   partitionImagesForUpload: mocks.partition,
+  MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH: 256_000,
 }));
 
 vi.mock("#/utils/file-validation", () => ({
@@ -90,10 +91,12 @@ describe("sendMessageWithAttachments", () => {
       documentFile,
       imageFile,
     ]);
-    expect(mocks.upload).toHaveBeenCalledWith("conversation-1", [
-      documentFile,
-      imageFile,
-    ]);
+    expect(mocks.upload).toHaveBeenCalledWith(
+      "conversation-1",
+      [documentFile, imageFile],
+      undefined,
+      { kind: "remote" },
+    );
     expect(mocks.toast).toHaveBeenCalledWith("large.png was skipped");
     expect(mocks.sendMessage).toHaveBeenCalledWith(
       "conversation-1",
@@ -180,5 +183,96 @@ describe("sendMessageWithAttachments", () => {
     await expect(sendMessageWithAttachments(options())).rejects.toThrow(
       "Invalid attachments",
     );
+  });
+
+  it("falls back to uploading an image whose conversion fails", async () => {
+    mocks.convert.mockRejectedValue(new Error("cannot decode"));
+
+    const result = await sendMessageWithAttachments(options());
+
+    expect(mocks.upload).toHaveBeenCalledWith(
+      "conversation-1",
+      [documentFile, imageFile, image],
+      undefined,
+      { kind: "remote" },
+    );
+    expect(result.imageUrls).toEqual([]);
+    expect(mocks.sendMessage.mock.calls[0][1].content).toEqual([
+      expect.objectContaining({
+        text: expect.stringContaining("/workspace/large.png"),
+      }),
+    ]);
+  });
+
+  it("omits the text part for an image-only message", async () => {
+    const plain = options();
+    plain.content = "";
+    plain.files = [];
+    plain.imagesMarkedUploadAsFile = [];
+    mocks.partition.mockReturnValue({
+      imagesToEmbed: [image],
+      imagesAsFiles: [],
+    });
+    mocks.upload.mockResolvedValue({ skipped_files: [], uploaded_files: [] });
+
+    const result = await sendMessageWithAttachments(plain);
+
+    expect(mocks.sendMessage.mock.calls[0][1].content).toEqual([
+      { type: "image", image_urls: ["data:image/png;base64,aW1hZ2U="] },
+    ]);
+    expect(result.content).toBe("");
+  });
+
+  it("uploads an image whose embedded data URL is too large", async () => {
+    mocks.convert.mockResolvedValue(
+      `data:image/png;base64,${"x".repeat(256_001)}`,
+    );
+
+    const result = await sendMessageWithAttachments(options());
+
+    expect(mocks.upload).toHaveBeenCalledWith(
+      "conversation-1",
+      [documentFile, imageFile, image],
+      undefined,
+      { kind: "remote" },
+    );
+    expect(result.imageUrls).toEqual([]);
+  });
+
+  it("retries as a workspace upload when the embedded send fails", async () => {
+    mocks.sendMessage
+      .mockRejectedValueOnce(new Error("Request failed with status code 413"))
+      .mockResolvedValue(undefined);
+    mocks.upload
+      .mockResolvedValueOnce({
+        skipped_files: [],
+        uploaded_files: ["/workspace/notes.txt", "/workspace/large.png"],
+      })
+      .mockResolvedValueOnce({
+        skipped_files: [],
+        uploaded_files: ["image.png"],
+      });
+
+    const result = await sendMessageWithAttachments(options());
+
+    expect(mocks.upload).toHaveBeenCalledWith(
+      "conversation-1",
+      [image],
+      undefined,
+      { kind: "remote" },
+    );
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(2);
+    expect(mocks.sendMessage.mock.calls[1][1].content).toEqual([
+      {
+        type: "text",
+        text: "Please inspect these files\n\ntranslated:CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE: /workspace/notes.txt\n\n/workspace/large.png\n\ntranslated:CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE: image.png",
+      },
+    ]);
+    expect(result.content).toContain("image.png");
+    expect(result.fileUrls).toEqual([
+      "/workspace/notes.txt",
+      "/workspace/large.png",
+      "image.png",
+    ]);
   });
 });

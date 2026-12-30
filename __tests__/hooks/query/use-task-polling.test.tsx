@@ -20,6 +20,7 @@ import {
   setPendingTaskDraft,
 } from "#/utils/conversation-local-storage";
 import { resetPendingTaskMessageLinkState } from "#/utils/pending-task-message-link";
+import { enqueueHomeTaskPendingMessage } from "#/utils/enqueue-home-task-pending-message";
 import { getStoredConversationMetadata } from "#/api/conversation-metadata-store";
 import {
   clearAutomationFormSession,
@@ -103,7 +104,7 @@ describe("useTaskPolling", () => {
     sessionStorage.clear();
   });
 
-  it("does not redirect after leaving while initial attachments are uploading", async () => {
+  it("navigates immediately at READY without waiting for attachment delivery, and never redirects again after leaving", async () => {
     let finish!: () => void;
     const delivery = vi
       .spyOn(attachmentDelivery, "flushPendingTaskAttachments")
@@ -119,9 +120,45 @@ describe("useTaskPolling", () => {
       wrapper: createWrapper(),
     });
     await waitFor(() => expect(delivery).toHaveBeenCalled());
+    // Delivery is still in flight, but the conversation already opened.
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(
+      "/conversations/conversation-1?backend=default-local",
+      { replace: true },
+    );
     unmount();
     await act(async () => finish());
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the start-task bubble when background delivery fails", async () => {
+    vi.spyOn(
+      attachmentDelivery,
+      "flushPendingTaskAttachments",
+    ).mockRejectedValue(new Error("send failed"));
+    vi.mocked(AgentServerConversationService.getStartTask).mockResolvedValue(
+      readyTask,
+    );
+    await enqueueHomeTaskPendingMessage({
+      conversationId: "task-123",
+      text: "hello from home",
+      images: [],
+      imagesMarkedUploadAsFile: [],
+    });
+    expect(
+      useOptimisticUserMessageStore.getState().pendingMessages,
+    ).toHaveLength(1);
+
+    renderHook(() => useTaskPollingController(), {
+      wrapper: createWrapper(),
+    });
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(
+        useOptimisticUserMessageStore.getState().pendingMessages,
+      ).toHaveLength(0),
+    );
   });
 
   it("opens the created conversation for draft recovery after an upload fails", async () => {
@@ -422,6 +459,31 @@ describe("useTaskPolling", () => {
     );
   });
 
+  it("polls every second through the cold-start window after the fast window", async () => {
+    vi.useFakeTimers();
+    vi.mocked(AgentServerConversationService.getStartTask).mockResolvedValue({
+      ...readyTask,
+      status: "WORKING",
+      app_conversation_id: null,
+    });
+    renderHook(() => useTaskPolling(), {
+      wrapper: createWrapper(),
+    });
+    // Burn the 10s fast window (500ms cadence), then the cadence must be
+    // 1s — not the old flat 3s — while the start is still young.
+    await act(() => vi.advanceTimersByTimeAsync(10000));
+    const calls = vi.mocked(AgentServerConversationService.getStartTask).mock
+      .calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(AgentServerConversationService.getStartTask).toHaveBeenCalledTimes(
+      calls + 1,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(AgentServerConversationService.getStartTask).toHaveBeenCalledTimes(
+      calls + 2,
+    );
+  });
+
   it("backs off long starts and releases the polling timer on unmount", async () => {
     vi.useFakeTimers();
     vi.mocked(AgentServerConversationService.getStartTask).mockResolvedValue({
@@ -432,7 +494,8 @@ describe("useTaskPolling", () => {
     const { unmount } = renderHook(() => useTaskPolling(), {
       wrapper: createWrapper(),
     });
-    await act(() => vi.advanceTimersByTimeAsync(31000));
+    // Past the 60s startup window the cadence backs off to 3s.
+    await act(() => vi.advanceTimersByTimeAsync(61000));
     const calls = vi.mocked(AgentServerConversationService.getStartTask).mock
       .calls.length;
     await act(() => vi.advanceTimersByTimeAsync(3000));

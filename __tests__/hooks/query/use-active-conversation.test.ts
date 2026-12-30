@@ -132,6 +132,54 @@ describe("useActiveConversation — refetchInterval callback", () => {
     expect(result).toBe(3000);
   });
 
+  it("polls fast for a freshly created conversation whose sandbox is starting", () => {
+    const intervalFn = renderAndCaptureIntervalFn();
+
+    // Age <10s: the fast tier, so READY surfaces within ~500ms.
+    expect(
+      intervalFn(
+        makeQuery({
+          sandbox_status: "STARTING",
+          created_at: new Date().toISOString(),
+        }),
+      ),
+    ).toBe(500);
+    expect(
+      intervalFn(
+        makeQuery({
+          conversation_url: null,
+          created_at: new Date().toISOString(),
+        }),
+      ),
+    ).toBe(500);
+  });
+
+  it("polls every second while a young sandbox is still starting", () => {
+    const intervalFn = renderAndCaptureIntervalFn();
+
+    const result = intervalFn(
+      makeQuery({
+        sandbox_status: "STARTING",
+        created_at: new Date(Date.now() - 30_000).toISOString(),
+      }),
+    );
+
+    expect(result).toBe(1000);
+  });
+
+  it("backs off to 3000 for a long-running start", () => {
+    const intervalFn = renderAndCaptureIntervalFn();
+
+    const result = intervalFn(
+      makeQuery({
+        sandbox_status: "PAUSED",
+        created_at: new Date(Date.now() - 5 * 60_000).toISOString(),
+      }),
+    );
+
+    expect(result).toBe(3000);
+  });
+
   it("returns 30000 when conversation_url is present and sandbox_status is null (local backend)", () => {
     const intervalFn = renderAndCaptureIntervalFn();
 

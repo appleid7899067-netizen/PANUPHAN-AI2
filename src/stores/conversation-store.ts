@@ -72,6 +72,7 @@ interface ConversationActions {
   addImages: (images: File[]) => void;
   addFiles: (files: File[]) => void;
   toggleImageUploadAsFile: (fileName: string) => void;
+  markImagesAsUploadAsFile: (fileNames: string[]) => void;
   markImagesAsPasted: (fileNames: string[]) => void;
   removeImage: (index: number) => void;
   removeFile: (index: number) => void;
@@ -217,6 +218,17 @@ export const useConversationStore = create<ConversationStore>()(
           },
           false,
           "toggleImageUploadAsFile",
+        ),
+
+      markImagesAsUploadAsFile: (fileNames) =>
+        set(
+          (state) => ({
+            imagesMarkedUploadAsFile: [
+              ...new Set([...state.imagesMarkedUploadAsFile, ...fileNames]),
+            ],
+          }),
+          false,
+          "markImagesAsUploadAsFile",
         ),
 
       markImagesAsPasted: (fileNames) =>

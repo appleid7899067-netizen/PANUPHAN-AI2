@@ -186,4 +186,36 @@ describe("agent-server workspace path resolution", () => {
 
     expect(getAgentServerClientOptionsMock).toHaveBeenCalledWith(overrides);
   });
+
+  it("anchors a relative path at the filesystem root when requested (cloud sandboxes)", async () => {
+    arrangeHomeLookup();
+
+    await expect(
+      resolveAbsoluteAgentServerPath(
+        "workspace/project///",
+        {},
+        {
+          anchorRelativeAtRoot: true,
+        },
+      ),
+    ).resolves.toBe("/workspace/project");
+
+    expect(getHomeMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps absolute paths unchanged even with root anchoring", async () => {
+    arrangeHomeLookup();
+
+    await expect(
+      resolveAbsoluteAgentServerPath(
+        "/workspace/project",
+        {},
+        {
+          anchorRelativeAtRoot: true,
+        },
+      ),
+    ).resolves.toBe("/workspace/project");
+
+    expect(getHomeMock).not.toHaveBeenCalled();
+  });
 });

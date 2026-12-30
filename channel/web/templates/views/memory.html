@@ -38,6 +38,37 @@
                                         </button>
                                     </div>
                                 </div>
+                                <!-- Panel: remember + search (POST /api/memory) -->
+                                <div class="bg-panel rounded-xl border border-slate-200 dark:border-white/10 p-4 mb-6">
+                                    <div class="flex gap-2">
+                                        <input id="memory-remember-input" type="text" maxlength="4000"
+                                               class="flex-1 min-w-0 bg-slate-100 dark:bg-white/10 rounded-lg px-3 py-2 text-sm text-slate-700 dark:text-slate-200 outline-none"
+                                               data-i18n-placeholder="memory_remember_placeholder" placeholder="Remember this…"
+                                               onkeydown="if(event.key==='Enter') rememberMemoryNote()">
+                                        <button id="memory-remember-btn" onclick="rememberMemoryNote()"
+                                                class="shrink-0 px-3 py-2 rounded-lg bg-primary-500 text-white text-sm font-medium cursor-pointer">
+                                            <i class="fas fa-brain mr-1.5"></i><span data-i18n="memory_remember_button">Remember</span>
+                                        </button>
+                                    </div>
+                                    <div class="flex items-center gap-4 mt-2">
+                                        <label class="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 cursor-pointer">
+                                            <input id="memory-remember-pinned" type="checkbox" class="size-3.5 cursor-pointer">
+                                            <span data-i18n="memory_remember_pinned">Pin to MEMORY.md</span>
+                                        </label>
+                                        <span id="memory-remember-status" class="text-xs text-slate-400 dark:text-slate-500"></span>
+                                    </div>
+                                    <div class="flex gap-2 mt-3">
+                                        <input id="memory-search-input" type="text"
+                                               class="flex-1 min-w-0 bg-slate-100 dark:bg-white/10 rounded-lg px-3 py-2 text-sm text-slate-700 dark:text-slate-200 outline-none"
+                                               data-i18n-placeholder="memory_search_placeholder" placeholder="Search memories…"
+                                               onkeydown="if(event.key==='Enter') searchMemory()">
+                                        <button onclick="searchMemory()"
+                                                class="shrink-0 px-3 py-2 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 text-sm font-medium cursor-pointer">
+                                            <i class="fas fa-magnifying-glass mr-1.5"></i><span data-i18n="memory_search_button">Search</span>
+                                        </button>
+                                    </div>
+                                    <div id="memory-search-results" class="hidden mt-3 divide-y divide-slate-100 dark:divide-white/5"></div>
+                                </div>
                                 <div id="memory-empty" class="flex flex-col items-center justify-center py-20">
                                     <div class="w-16 h-16 rounded-2xl bg-purple-50 dark:bg-purple-900/20 flex items-center justify-center mb-4">
                                         <i class="fas fa-brain text-purple-400 text-xl"></i>

@@ -18,6 +18,70 @@ function switchMemoryTab(tab) {
     routeNoteTab('memory', tab);
 }
 
+// POST /api/memory {action: 'remember'|'search'|'save'} — MemoryService.dispatch.
+function postMemoryAction(action, fields) {
+    return fetch('/api/memory', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, agent_id: viewingMemoryAgentId() || '', ...fields }),
+    }).then(r => r.json());
+}
+
+function rememberMemoryNote() {
+    const input = document.getElementById('memory-remember-input');
+    const statusEl = document.getElementById('memory-remember-status');
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text) return;
+    const pinned = document.getElementById('memory-remember-pinned')?.checked || false;
+    if (statusEl) statusEl.textContent = '';
+    postMemoryAction('remember', { text, pinned }).then(data => {
+        if (data.status !== 'success') {
+            if (statusEl) statusEl.textContent = data.message || '';
+            return;
+        }
+        input.value = '';
+        if (statusEl) statusEl.textContent =
+            (typeof t === 'function' && t('memory_remember_done')) || 'Remembered';
+        if (memoryCategory === 'memory') loadMemoryView(1);
+    }).catch(() => {});
+}
+
+function searchMemory() {
+    const input = document.getElementById('memory-search-input');
+    const resultsEl = document.getElementById('memory-search-results');
+    if (!input || !resultsEl) return;
+    const query = input.value.trim();
+    if (!query) { resultsEl.classList.add('hidden'); resultsEl.innerHTML = ''; return; }
+    postMemoryAction('search', { query }).then(data => {
+        resultsEl.innerHTML = '';
+        const hits = data.status === 'success' ? (data.results || []) : [];
+        if (!hits.length) {
+            const empty = document.createElement('p');
+            empty.className = 'py-3 text-sm text-slate-400 dark:text-slate-500';
+            empty.textContent =
+                (typeof t === 'function' && t('memory_search_empty')) || 'No matching memories';
+            resultsEl.appendChild(empty);
+        } else {
+            hits.forEach(hit => {
+                const row = document.createElement('div');
+                row.className = 'py-2.5 cursor-pointer';
+                row.onclick = () => openMemoryFile(hit.filename, hit.category || 'memory');
+                const name = document.createElement('div');
+                name.className = 'text-sm font-mono text-slate-700 dark:text-slate-200';
+                name.textContent = hit.rel_path || hit.filename;
+                const snippet = document.createElement('div');
+                snippet.className = 'text-sm text-slate-500 dark:text-slate-400 truncate';
+                snippet.textContent = hit.snippet || '';
+                row.appendChild(name);
+                row.appendChild(snippet);
+                resultsEl.appendChild(row);
+            });
+        }
+        resultsEl.classList.remove('hidden');
+    }).catch(() => {});
+}
+
 function loadMemoryView(page) {
     page = page || 1;
     memoryPage = page;

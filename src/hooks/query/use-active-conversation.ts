@@ -5,6 +5,7 @@ import { useUserConversation } from "./use-user-conversation";
 import ConversationService from "#/api/conversation-service/conversation-service.api";
 import { isExecutionErrored } from "#/utils/status";
 import { isPlaceholderConversationTitle } from "#/utils/conversation-title";
+import { getStartupPollIntervalMs } from "./startup-poll-interval";
 
 const STARTUP_TITLE_POLL_WINDOW_MS = 60_000;
 
@@ -38,13 +39,20 @@ export const useActiveConversation = () => {
         !isExecutionErrored(data.execution_status) &&
         age >= 0 &&
         age < STARTUP_TITLE_POLL_WINDOW_MS;
+      // Sandbox still coming up (or paused): poll on the shared startup
+      // tiers by conversation age, so a fresh sandbox's READY transition
+      // is picked up within ~1s instead of up to 3s, and a long-paused
+      // one still backs off. Title-only waiting keeps the 3s cadence —
+      // it is not gated on the sandbox.
       if (
         data &&
         (!data.conversation_url ||
           data.sandbox_status === "PAUSED" ||
-          data.sandbox_status === "STARTING" ||
-          awaitingTitle)
+          data.sandbox_status === "STARTING")
       ) {
+        return getStartupPollIntervalMs(age);
+      }
+      if (data && awaitingTitle) {
         return 3000;
       }
       return 30000;

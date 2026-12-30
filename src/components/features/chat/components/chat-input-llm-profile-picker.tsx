@@ -24,6 +24,13 @@ import { formatModelPillLabel } from "#/utils/format-model-name";
 import { useModelCatalogWarning } from "#/hooks/use-model-catalog-warning";
 import { ModelCatalogWarning } from "#/components/shared/model-catalog-warning";
 import { ExternalApiModal } from "#/components/features/settings/llm-profiles/external-api-modal";
+import {
+  ModelMenuSearchItem,
+  ModelPickerSearchInput,
+} from "#/components/shared/model-picker/model-picker-search-field";
+import { filterItemsByQuery, groupItemsByTitle } from "#/utils/model-picker";
+import { extractModelAndProvider } from "#/utils/extract-model-and-provider";
+import { mapProvider } from "#/utils/map-provider";
 
 const PROFILE_LABEL_MAX_CHARS = 18;
 
@@ -83,10 +90,78 @@ export function ChatInputLlmProfileMenuContent({
     onClose();
   };
 
+  const [profileQuery, setProfileQuery] = React.useState("");
+  const filteredProfiles = filterItemsByQuery(profiles, profileQuery, (p) => [
+    p.name,
+    p.model,
+  ]);
+  const profileSections = groupItemsByTitle(filteredProfiles, (p) => {
+    const provider = p.model ? extractModelAndProvider(p.model).provider : null;
+    return provider ? mapProvider(provider) : null;
+  });
+  const showSectionHeaders =
+    profileSections.length > 1 && profileSections.some((s) => s.title !== null);
+
+  const renderProfileOption = (profile: (typeof profiles)[number]) => {
+    const isCurrent = profile.name === currentProfileName;
+    const displayModel = formatModelPillLabel(profile.model, freeModels);
+    return (
+      <ContextMenuListItem
+        key={profile.name}
+        testId={`chat-input-llm-profile-option-${profile.name}`}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (isCurrent) {
+            onClose();
+            return;
+          }
+          handleSelect(profile.name);
+        }}
+        className={cn(
+          "flex flex-col items-stretch gap-0.5",
+          isCurrent && "bg-interactive-hover",
+        )}
+      >
+        <span className="flex items-center gap-2">
+          <span
+            className="flex-1 truncate text-sm leading-5"
+            title={profile.model ?? profile.name}
+          >
+            {profile.name}
+          </span>
+          {isCurrent && (
+            <CheckIcon
+              width={14}
+              height={14}
+              className="shrink-0"
+              aria-hidden
+            />
+          )}
+        </span>
+        {displayModel && (
+          <span className="block truncate text-xs leading-4 text-muted">
+            {displayModel}
+          </span>
+        )}
+        {isModelUnlisted(profile.model) && <ModelCatalogWarning />}
+      </ContextMenuListItem>
+    );
+  };
+
   return (
     <>
       {showProfileList && (
         <>
+          {profiles.length > 4 && (
+            <ModelMenuSearchItem
+              value={profileQuery}
+              onChange={setProfileQuery}
+              placeholder={t(I18nKey.MODEL_PICKER$SEARCH_MODELS)}
+              testId="chat-input-llm-profile-search"
+              focusOnMount
+            />
+          )}
           {/* role="presentation" keeps this a valid <li> child of the
               ContextMenu <ul> without exposing the label as a menu item. */}
           <li role="presentation" className="px-2 pt-1 pb-0.5">
@@ -94,55 +169,23 @@ export function ChatInputLlmProfileMenuContent({
               {t(I18nKey.SETTINGS$AVAILABLE_PROFILES)}
             </Typography.Text>
           </li>
-          {profiles.map((profile) => {
-            const isCurrent = profile.name === currentProfileName;
-            const displayModel = formatModelPillLabel(
-              profile.model,
-              freeModels,
-            );
-            return (
-              <ContextMenuListItem
-                key={profile.name}
-                testId={`chat-input-llm-profile-option-${profile.name}`}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (isCurrent) {
-                    onClose();
-                    return;
-                  }
-                  handleSelect(profile.name);
-                }}
-                className={cn(
-                  "flex flex-col items-stretch gap-0.5",
-                  isCurrent && "bg-interactive-hover",
-                )}
-              >
-                <span className="flex items-center gap-2">
-                  <span
-                    className="flex-1 truncate text-sm leading-5"
-                    title={profile.model ?? profile.name}
-                  >
-                    {profile.name}
-                  </span>
-                  {isCurrent && (
-                    <CheckIcon
-                      width={14}
-                      height={14}
-                      className="shrink-0"
-                      aria-hidden
-                    />
-                  )}
-                </span>
-                {displayModel && (
-                  <span className="block truncate text-xs leading-4 text-muted">
-                    {displayModel}
-                  </span>
-                )}
-                {isModelUnlisted(profile.model) && <ModelCatalogWarning />}
-              </ContextMenuListItem>
-            );
-          })}
+          {profileSections.map((section) => (
+            <React.Fragment key={section.key}>
+              {showSectionHeaders && section.title ? (
+                <li role="presentation" className="px-2 pb-0.5 pt-2">
+                  <Typography.Text className="menu-caption-text font-medium uppercase leading-4 tracking-wide text-text-dim">
+                    {section.title}
+                  </Typography.Text>
+                </li>
+              ) : null}
+              {section.items.map(renderProfileOption)}
+            </React.Fragment>
+          ))}
+          {profileQuery.trim() && filteredProfiles.length === 0 && (
+            <li role="presentation" className="px-2 py-1.5 text-sm text-muted">
+              {t(I18nKey.MODEL_PICKER$NO_RESULTS)}
+            </li>
+          )}
         </>
       )}
       {readOnlyProfileName && (
@@ -271,86 +314,60 @@ function ChatInputHomeProfilesMenuContent({
   } = useChatInputProfileState();
   const showSettingsLink = getLockedCloudHost() === null;
 
+  const [homeQuery, setHomeQuery] = React.useState("");
+  const filteredAgentProfiles = filterItemsByQuery(
+    agentProfiles,
+    homeQuery,
+    (p) => [p.name],
+  );
+  const filteredLlmProfiles = filterItemsByQuery(
+    llmProfiles,
+    homeQuery,
+    (p) => [p.name, p.model],
+  );
+  const showHomeSearch = agentProfiles.length + llmProfiles.length > 6;
+
   return (
     <>
-      <li
-        role="presentation"
-        className="grid home-profile-picker-width grid-cols-1 overflow-hidden sm:home-profile-picker-columns"
-      >
-        <div className="flex max-h-80 min-w-0 flex-col gap-1 overflow-y-auto border-b border-border-subtle p-2 sm:border-r sm:border-b-0">
-          <Typography.Text className="menu-caption-text px-2 pb-1 font-medium text-text-dim uppercase tracking-wide leading-4">
-            {t(I18nKey.CHAT$SWITCH_AGENT_PROFILE)}
-          </Typography.Text>
-          {agentProfiles.map((profile) => {
-            const isCurrent =
-              profile.id != null && profile.id === currentProfileId;
-            return (
-              <button
-                key={profile.id ?? profile.name}
-                type="button"
-                data-testid={`chat-input-home-agent-profile-option-${profile.name}`}
-                disabled={isAgentSwitching}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (!isCurrent) selectAgentProfile(profile);
-                  onClose();
-                }}
-                className={cn(
-                  "flex min-w-0 items-center gap-2 rounded p-2 text-left text-foreground hover:bg-interactive-hover disabled:opacity-50",
-                  isCurrent && "bg-interactive-hover",
-                )}
-              >
-                <span className="flex size-6 shrink-0 items-center justify-center rounded bg-interactive-hover home-agent-initials-text font-semibold text-text-dim">
-                  {profileInitials(profile.name)}
-                </span>
-                <span className="min-w-0 flex-1 truncate text-sm leading-5">
-                  {profile.name}
-                </span>
-                {isCurrent && (
-                  <CheckIcon
-                    width={14}
-                    height={14}
-                    className="shrink-0"
-                    aria-hidden
-                  />
-                )}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex max-h-80 min-w-0 flex-col gap-1 overflow-y-auto p-2">
-          <div className="flex items-center gap-2 px-2 pb-1">
-            <Typography.Text className="menu-caption-text font-medium text-text-dim uppercase tracking-wide leading-4">
-              {t(I18nKey.SETTINGS$AGENT_PROFILE_LLM_LABEL)}
-            </Typography.Text>
-            <span className="rounded bg-interactive-hover px-1.5 py-0.5 text-xs text-text-dim">
-              {llmProfiles.length}
-            </span>
+      <li role="presentation" className="flex flex-col overflow-hidden">
+        {showHomeSearch && (
+          <div className="border-b border-border-subtle px-2 pb-1 pt-2">
+            <ModelPickerSearchInput
+              value={homeQuery}
+              onChange={setHomeQuery}
+              placeholder={t(I18nKey.MODEL_PICKER$SEARCH_MODELS)}
+              testId="chat-input-home-profile-search"
+            />
           </div>
-          {llmProfiles.map((profile) => {
-            const isCurrent = profile.name === currentLlmProfileName;
-            const displayModel = formatModelPillLabel(
-              profile.model,
-              freeModels,
-            );
-            return (
-              <button
-                key={profile.name}
-                type="button"
-                data-testid={`chat-input-llm-profile-option-${profile.name}`}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  if (!isCurrent) selectLlmProfile(profile.name);
-                  onClose();
-                }}
-                className={cn(
-                  "flex min-w-0 flex-col gap-0.5 rounded p-2 text-left text-foreground hover:bg-interactive-hover",
-                  isCurrent && "bg-interactive-hover",
-                )}
-              >
-                <span className="flex min-w-0 items-center gap-2">
+        )}
+        <div className="grid home-profile-picker-width grid-cols-1 overflow-hidden sm:home-profile-picker-columns">
+          <div className="flex max-h-80 min-w-0 flex-col gap-1 overflow-y-auto border-b border-border-subtle p-2 sm:border-r sm:border-b-0">
+            <Typography.Text className="menu-caption-text px-2 pb-1 font-medium text-text-dim uppercase tracking-wide leading-4">
+              {t(I18nKey.CHAT$SWITCH_AGENT_PROFILE)}
+            </Typography.Text>
+            {filteredAgentProfiles.map((profile) => {
+              const isCurrent =
+                profile.id != null && profile.id === currentProfileId;
+              return (
+                <button
+                  key={profile.id ?? profile.name}
+                  type="button"
+                  data-testid={`chat-input-home-agent-profile-option-${profile.name}`}
+                  disabled={isAgentSwitching}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!isCurrent) selectAgentProfile(profile);
+                    onClose();
+                  }}
+                  className={cn(
+                    "flex min-w-0 items-center gap-2 rounded p-2 text-left text-foreground hover:bg-interactive-hover disabled:opacity-50",
+                    isCurrent && "bg-interactive-hover",
+                  )}
+                >
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded bg-interactive-hover home-agent-initials-text font-semibold text-text-dim">
+                    {profileInitials(profile.name)}
+                  </span>
                   <span className="min-w-0 flex-1 truncate text-sm leading-5">
                     {profile.name}
                   </span>
@@ -362,31 +379,79 @@ function ChatInputHomeProfilesMenuContent({
                       aria-hidden
                     />
                   )}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex max-h-80 min-w-0 flex-col gap-1 overflow-y-auto p-2">
+            <div className="flex items-center gap-2 px-2 pb-1">
+              <Typography.Text className="menu-caption-text font-medium text-text-dim uppercase tracking-wide leading-4">
+                {t(I18nKey.SETTINGS$AGENT_PROFILE_LLM_LABEL)}
+              </Typography.Text>
+              <span className="rounded bg-interactive-hover px-1.5 py-0.5 text-xs text-text-dim">
+                {llmProfiles.length}
+              </span>
+            </div>
+            {filteredLlmProfiles.map((profile) => {
+              const isCurrent = profile.name === currentLlmProfileName;
+              const displayModel = formatModelPillLabel(
+                profile.model,
+                freeModels,
+              );
+              return (
+                <button
+                  key={profile.name}
+                  type="button"
+                  data-testid={`chat-input-llm-profile-option-${profile.name}`}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    if (!isCurrent) selectLlmProfile(profile.name);
+                    onClose();
+                  }}
+                  className={cn(
+                    "flex min-w-0 flex-col gap-0.5 rounded p-2 text-left text-foreground hover:bg-interactive-hover",
+                    isCurrent && "bg-interactive-hover",
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm leading-5">
+                      {profile.name}
+                    </span>
+                    {isCurrent && (
+                      <CheckIcon
+                        width={14}
+                        height={14}
+                        className="shrink-0"
+                        aria-hidden
+                      />
+                    )}
+                  </span>
+                  {displayModel && (
+                    <span className="truncate text-xs leading-4 text-muted">
+                      {displayModel}
+                    </span>
+                  )}
+                  {isModelUnlisted(profile.model) && <ModelCatalogWarning />}
+                </button>
+              );
+            })}
+            {llmProfiles.length === 0 && currentLlmProfileName && (
+              <div
+                className="flex flex-col gap-0.5 p-2 text-foreground"
+                data-testid="chat-input-llm-profile-current"
+              >
+                <span className="truncate text-sm leading-5">
+                  {currentLlmProfileName}
                 </span>
-                {displayModel && (
+                {currentLlmProfileModel && (
                   <span className="truncate text-xs leading-4 text-muted">
-                    {displayModel}
+                    {formatModelPillLabel(currentLlmProfileModel, freeModels)}
                   </span>
                 )}
-                {isModelUnlisted(profile.model) && <ModelCatalogWarning />}
-              </button>
-            );
-          })}
-          {llmProfiles.length === 0 && currentLlmProfileName && (
-            <div
-              className="flex flex-col gap-0.5 p-2 text-foreground"
-              data-testid="chat-input-llm-profile-current"
-            >
-              <span className="truncate text-sm leading-5">
-                {currentLlmProfileName}
-              </span>
-              {currentLlmProfileModel && (
-                <span className="truncate text-xs leading-4 text-muted">
-                  {formatModelPillLabel(currentLlmProfileModel, freeModels)}
-                </span>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       </li>
       {onAddExternalApi && (

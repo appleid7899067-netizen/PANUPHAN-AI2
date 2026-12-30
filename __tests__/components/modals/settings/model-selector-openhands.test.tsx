@@ -99,7 +99,8 @@ describe("ModelSelector — OpenHands provider display", () => {
     renderWithQuery(<ModelSelector currentModel="openhands/claude-opus-4-7" />);
 
     await waitFor(() => {
-      expect(screen.getByLabelText("LLM$PROVIDER")).toHaveValue("OpenHands");
+      expect(screen.getByTestId("llm-provider-input")).toHaveValue("OpenHands");
+      expect(screen.getByLabelText("LLM$MODEL")).toHaveValue("claude-opus-4-7");
     });
   });
 
@@ -122,7 +123,6 @@ describe("ModelSelector — OpenHands provider display", () => {
     // Three DB-flagged free models render a "Free" badge in the dropdown; the
     // selected-model badge adds a fourth occurrence.
     expect(screen.getAllByText("Free")).toHaveLength(4);
-    expect(screen.getByLabelText("LLM$MODEL")).toHaveValue("deepseek-v4-flash");
 
     await user.click(screen.getByRole("option", { name: /deepseek-v4-flash/ }));
 
@@ -149,21 +149,23 @@ describe("ModelSelector — OpenHands provider display", () => {
     renderWithQuery(<ModelSelector />);
 
     // Act
-    await user.click(screen.getByLabelText("LLM$PROVIDER"));
+    await user.click(screen.getByLabelText("LLM$MODEL"));
 
-    // Assert
+    // Assert (each row is prefixed by its provider avatar initials chip)
     await waitFor(() => {
       expect(
         screen.getAllByRole("option").map((option) => option.textContent),
-      ).toEqual([
-        "OpenHands",
-        "Anthropic",
-        "OpenAI",
-        "deepseek",
-        "AWS Bedrock",
-        "Azure",
-        "Mistral AI",
-      ]);
+      ).toEqual(
+        [
+          ["O", "OpenHands"],
+          ["A", "Anthropic"],
+          ["O", "OpenAI"],
+          ["D", "deepseek"],
+          ["AB", "AWS Bedrock"],
+          ["A", "Azure"],
+          ["MA", "Mistral AI"],
+        ].map(([initials, name]) => `${initials}${name}`),
+      );
     });
   });
 
@@ -171,17 +173,21 @@ describe("ModelSelector — OpenHands provider display", () => {
     // Arrange
     const user = userEvent.setup();
     renderWithQuery(<ModelSelector currentModel="openai/gpt-4o" />);
-    const providerInput = screen.getByLabelText("LLM$PROVIDER");
-    await waitFor(() => expect(providerInput).toHaveValue("OpenAI"));
+    await waitFor(() =>
+      expect(screen.getByTestId("llm-provider-input")).toHaveValue("OpenAI"),
+    );
 
-    // Act
-    await user.click(providerInput);
+    // Act: open the panel (it lands on the model step) and go back to the
+    // provider list, then filter by typing.
+    const modelInput = screen.getByLabelText("LLM$MODEL");
+    await user.click(modelInput);
+    await user.click(screen.getByTestId("model-picker-back"));
     await user.keyboard("anth");
 
     // Assert
-    expect(providerInput).toHaveValue("anth");
+    expect(modelInput).toHaveValue("anth");
     expect(
       screen.getAllByRole("option").map((option) => option.textContent),
-    ).toEqual(["Anthropic"]);
+    ).toEqual(["AAnthropic"]);
   });
 });

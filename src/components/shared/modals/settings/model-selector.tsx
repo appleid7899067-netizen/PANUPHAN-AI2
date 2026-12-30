@@ -1,6 +1,7 @@
 import { ComboBox, Header, Input, ListBox, Spinner } from "@heroui/react";
 import React, { useContext } from "react";
 import { ComboBoxStateContext } from "react-aria-components";
+import { ChevronLeft, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { mapProvider } from "#/utils/map-provider";
@@ -14,6 +15,7 @@ import { PRODUCT_URL } from "#/utils/constants";
 import { useSearchProviders } from "#/hooks/query/use-search-providers";
 import { useProviderModels } from "#/hooks/query/use-provider-models";
 import { useLiveEndpointModels } from "#/hooks/query/use-live-endpoint-models";
+import { filterItemsByQuery, providerInitials } from "#/utils/model-picker";
 import { FREE_MODEL_BADGE_LABEL } from "#/utils/format-model-name";
 import { FreeOpenHandsModelsNote } from "#/components/shared/free-models-note";
 import type { LLMProvider } from "#/api/config-service/config-service.types";
@@ -31,6 +33,9 @@ const freeModelBadgeClassName = cn(
   statusToneBadgeClassName.warning,
 );
 
+const defaultModelBadgeClassName =
+  "shrink-0 rounded-full border border-border px-1.5 py-0.5 text-3xs leading-none text-text-secondary";
+
 // The providers most people pick, kept at the top of the list so the long tail
 // of supported providers does not bury them.
 const RECOMMENDED_PROVIDER_NAMES = [
@@ -44,12 +49,16 @@ const RECOMMENDED_PROVIDER_NAMES = [
   "openrouter",
 ];
 
-const comboBoxPopoverClassName = "rounded-xl border border-border";
+const comboBoxPopoverClassName =
+  "flex flex-col rounded-xl border border-border p-0";
 const comboBoxListBoxClassName =
   "settings-combobox-list-height overflow-y-auto overscroll-contain";
 
+const CUSTOM_MODEL_ITEM_ID = "__custom__";
+const EMPTY_RESULTS_ITEM_ID = "__empty__";
+
 const stopWheelPropagation: React.WheelEventHandler<HTMLElement> = (event) => {
-  event.stopPropagation();
+  event.stopWheelPropagation();
 };
 
 interface ModelSelectorProps {
@@ -81,6 +90,20 @@ function OpenOnClickInput({ testId, name }: { testId: string; name: string }) {
   );
 }
 
+/**
+ * Arena-style model picker: one field opens a searchable panel that drills
+ * from provider (grouped Recommended / All / Others) into that provider's
+ * models (Verified / Others, or the live endpoint list), with provider
+ * avatar chips, Free/Default badges, and a "use custom model" row for
+ * typed ids that are not in the catalog. Selection semantics match the
+ * previous two-ComboBox implementation: picking a provider reports
+ * `onChange(provider, null)` and picking a model reports
+ * `onChange(provider, model)`.
+ *
+ * Hidden inputs keep the `llm-provider-input` / `llm-model-input` form
+ * field names (and display values) alive for FormData-based settings
+ * flows.
+ */
 export function ModelSelector({
   isDisabled,
   currentModel,
@@ -91,11 +114,20 @@ export function ModelSelector({
   apiKey,
   baseUrl,
 }: ModelSelectorProps) {
-  const [, setLitellmId] = React.useState<string | null>(null);
   const [selectedProvider, setSelectedProvider] = React.useState<string | null>(
     null,
   );
   const [selectedModel, setSelectedModel] = React.useState<string | null>(null);
+  const [step, setStep] = React.useState<"provider" | "model">("provider");
+  const [isOpen, setIsOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  // Set when a provider pick must keep the panel open (drill into its
+  // models) even though ComboBox tries to close on selection.
+  const keepOpenRef = React.useRef(false);
+  // Set by the back button: swapping the step makes RAC close+reopen the
+  // panel, and the reopen must keep the step the user navigated to
+  // instead of re-deriving it from the current selection.
+  const preserveStepOnOpenRef = React.useRef(false);
 
   const { data: providers = [] } = useSearchProviders();
   const {
@@ -118,7 +150,8 @@ export function ModelSelector({
 
   // Prefer live endpoint models when a custom base URL + key are present and
   // the listing succeeded; otherwise fall back to the catalog list.
-  const useLiveList = Boolean(baseUrl?.trim()) && liveSuccess && liveModels.length >= 0;
+  const useLiveList =
+    Boolean(baseUrl?.trim()) && liveSuccess && liveModels.length >= 0;
   const providerModels = useLiveList ? liveModels : catalogModels;
   const isLoadingModels = useLiveList
     ? isLoadingLive || isFetchingLive
@@ -172,13 +205,22 @@ export function ModelSelector({
     [freeModelNames],
   );
 
+  // What the closed field shows: the bare model name, else the provider's
+  // display label, else nothing (the search box takes over while open).
+  const displayText =
+    selectedModel ?? (selectedProvider ? mapProvider(selectedProvider) : "");
+
+  const isSelectedModelFree = Boolean(
+    selectedModel && freeModelNameSet.has(selectedModel),
+  );
+
   React.useEffect(() => {
     if (currentModel) {
       const { provider, model } = extractModelAndProvider(currentModel);
 
-      setLitellmId(currentModel);
       setSelectedProvider(provider || null);
       setSelectedModel(model);
+      setQuery(model ?? (provider ? mapProvider(provider) : ""));
       onDefaultValuesChanged?.(provider || null, model);
     }
   }, [currentModel]);
@@ -186,184 +228,152 @@ export function ModelSelector({
   const handleChangeProvider = (provider: string) => {
     setSelectedProvider(provider);
     setSelectedModel(null);
-    setLitellmId(`${provider}/`);
+    setStep("model");
+    setQuery("");
+    keepOpenRef.current = true;
     onChange?.(provider, null);
   };
 
   const handleChangeModel = (model: string) => {
-    let fullModel = `${selectedProvider}/${model}`;
-    if (selectedProvider === "openai") {
-      fullModel = model;
-    }
-    setLitellmId(fullModel);
     setSelectedModel(model);
+    setQuery(model);
+    setIsOpen(false);
     onChange?.(selectedProvider, model);
   };
 
   const clear = () => {
     setSelectedProvider(null);
     setSelectedModel(null);
-    setLitellmId(null);
+    setQuery("");
+    setStep("provider");
   };
 
-  const isSelectedModelFree = Boolean(
-    selectedModel && freeModelNameSet.has(selectedModel),
-  );
-  const selectedModelMeasureRef = React.useRef<HTMLSpanElement>(null);
-  const [selectedModelTextWidth, setSelectedModelTextWidth] = React.useState(0);
-
-  React.useLayoutEffect(() => {
-    if (!isSelectedModelFree || !selectedModelMeasureRef.current) {
-      setSelectedModelTextWidth(0);
-      return undefined;
+  const handleOpenChange = (open: boolean) => {
+    if (!open && keepOpenRef.current) {
+      keepOpenRef.current = false;
+      setIsOpen(true);
+      return;
     }
-
-    const measureSelectedModel = () => {
-      setSelectedModelTextWidth(
-        Math.ceil(
-          selectedModelMeasureRef.current?.getBoundingClientRect().width ?? 0,
-        ),
-      );
-    };
-    measureSelectedModel();
-
-    if (typeof ResizeObserver === "undefined") {
-      return undefined;
+    setIsOpen(open);
+    if (open) {
+      if (preserveStepOnOpenRef.current) {
+        preserveStepOnOpenRef.current = false;
+        setQuery("");
+        return;
+      }
+      setStep(selectedProvider ? "model" : "provider");
+      setQuery("");
+    } else {
+      setQuery(displayText);
     }
+  };
 
-    const observer = new ResizeObserver(measureSelectedModel);
-    observer.observe(selectedModelMeasureRef.current);
-    return () => observer.disconnect();
-  }, [isSelectedModelFree, selectedModel]);
+  const handleSelectionChange = (key: React.Key | null) => {
+    const id = key?.toString();
+    if (!id) return;
+    if (id === CUSTOM_MODEL_ITEM_ID) {
+      const custom = query.trim();
+      if (custom) handleChangeModel(custom);
+      return;
+    }
+    // RAC echoes selections back through onSelectionChange when the
+    // panel closes without a pick (blur/Escape commit) and when a step
+    // change swaps the selectedKey. Ignore echoes of the current
+    // selection and keys that do not belong to the active step so they
+    // cannot clear or re-report the existing selection; real picks
+    // (click / Enter on an item of the active step) still go through.
+    const currentSelectionKey =
+      step === "provider" ? selectedProvider : selectedModel;
+    if (id === currentSelectionKey) return;
+    if (step === "provider") {
+      if (!providers.some((provider) => provider.name === id)) return;
+      handleChangeProvider(id);
+    } else {
+      if (!providerModels.some((model) => model.name === id)) return;
+      handleChangeModel(id);
+    }
+  };
 
   const { t } = useTranslation("openhands");
 
+  const trimmedQuery = query.trim();
+  const hasExactModelMatch =
+    trimmedQuery.length > 0 &&
+    providerModels.some(
+      (m) => m.name.toLowerCase() === trimmedQuery.toLowerCase(),
+    );
+  const showCustomModelRow =
+    step === "model" && trimmedQuery.length > 0 && !hasExactModelMatch;
+
+  const hasVisibleProviders =
+    filterItemsByQuery(verifiedProviders, query, (p) => [
+      p.name,
+      mapProvider(p.name),
+    ]).length > 0 ||
+    filterItemsByQuery(unverifiedProviders, query, (p) => [
+      p.name,
+      mapProvider(p.name),
+    ]).length > 0;
+  const hasVisibleModels =
+    filterItemsByQuery(providerModels, query, (m) => [m.name]).length > 0;
+
+  const renderProviderItem = (provider: LLMProvider) => (
+    <ListBox.Item
+      data-testid={`provider-item-${provider.name}`}
+      id={provider.name}
+      key={provider.name}
+      textValue={mapProvider(provider.name)}
+      className="data-[selected=true]:bg-interactive-hover"
+    >
+      <span className="flex min-w-0 items-center gap-2.5">
+        <span
+          className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border text-3xs font-semibold text-text-secondary"
+          aria-hidden
+        >
+          {providerInitials(mapProvider(provider.name))}
+        </span>
+        <span className="flex-1 truncate">{mapProvider(provider.name)}</span>
+      </span>
+    </ListBox.Item>
+  );
+
+  const renderModelItem = (model: (typeof providerModels)[number]) => (
+    <ListBox.Item
+      data-testid={`model-item-${model.name}`}
+      key={model.name}
+      id={model.name}
+      textValue={model.name}
+      className="data-[selected=true]:bg-interactive-hover"
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="truncate">{model.name}</span>
+        {model.free ? (
+          <span className={freeModelBadgeClassName}>
+            {FREE_MODEL_BADGE_LABEL}
+          </span>
+        ) : null}
+        {model.default ? (
+          <span className={defaultModelBadgeClassName}>
+            {t(I18nKey.MODEL_PICKER$DEFAULT)}
+          </span>
+        ) : null}
+      </span>
+    </ListBox.Item>
+  );
+
+  const showEmptyState =
+    step === "provider"
+      ? !hasVisibleProviders &&
+        verifiedProviders.length + unverifiedProviders.length > 0
+      : !hasVisibleModels && !isLoadingModels && providerModels.length > 0;
+
   return (
     <div
-      className={cn(
-        "flex flex-col md:flex-row w-full min-w-0 justify-between gap-4 md:gap-11.5",
-        wrapperClassName,
-      )}
+      className={cn("flex w-full min-w-0 flex-col gap-2.5", wrapperClassName)}
     >
-      <fieldset className="flex flex-col gap-2.5 w-full">
-        <label className={cn("text-sm", labelClassName)}>
-          {t(I18nKey.LLM$PROVIDER)}
-        </label>
-        <ComboBox
-          menuTrigger="focus"
-          allowsEmptyCollection
-          isRequired
-          isDisabled={isDisabled}
-          aria-label={t(I18nKey.LLM$PROVIDER)}
-          onSelectionChange={(key) => {
-            if (key?.toString()) handleChangeProvider(key.toString());
-          }}
-          onInputChange={(value) => !value && clear()}
-          // Select the current provider's label so typing replaces it and
-          // filters the list instead of appending to it.
-          onFocus={(event) => {
-            if (event.target instanceof HTMLInputElement) {
-              event.target.select();
-            }
-          }}
-          selectedKey={selectedProvider}
-        >
-          <ComboBox.InputGroup
-            className={cn(
-              formControlSettingsFieldClassName,
-              "focus-within:border-contrast/40 dark:focus-within:border-contrast/40 focus-within:ring-1 focus-within:ring-contrast/20",
-            )}
-          >
-            <OpenOnClickInput
-              testId="llm-provider-input"
-              name="llm-provider-input"
-            />
-            <ComboBox.Trigger
-              className={heroUiAutocompleteSelectorButtonClassName}
-            />
-          </ComboBox.InputGroup>
-          <ComboBox.Popover
-            className={comboBoxPopoverClassName}
-            onWheel={stopWheelPropagation}
-          >
-            <ListBox className={comboBoxListBoxClassName}>
-              <ListBox.Section>
-                <Header className="text-muted">
-                  {t(I18nKey.MODEL_SELECTOR$RECOMMENDED)}
-                </Header>
-                {recommendedProviders.map((provider) => (
-                  <ListBox.Item
-                    data-testid={`provider-item-${provider.name}`}
-                    id={provider.name}
-                    key={provider.name}
-                    textValue={mapProvider(provider.name)}
-                  >
-                    {mapProvider(provider.name)}
-                  </ListBox.Item>
-                ))}
-              </ListBox.Section>
-              {remainingProviders.length > 0 ? (
-                <ListBox.Section>
-                  <Header className="text-muted">
-                    {t(I18nKey.MODEL_SELECTOR$ALL_PROVIDERS)}
-                  </Header>
-                  {remainingProviders.map((provider) => (
-                    <ListBox.Item
-                      data-testid={`provider-item-${provider.name}`}
-                      id={provider.name}
-                      key={provider.name}
-                      textValue={mapProvider(provider.name)}
-                    >
-                      {mapProvider(provider.name)}
-                    </ListBox.Item>
-                  ))}
-                </ListBox.Section>
-              ) : null}
-              {unverifiedProviders.length > 0 ? (
-                <ListBox.Section>
-                  <Header className="text-muted">
-                    {t(I18nKey.MODEL_SELECTOR$OTHERS)}
-                  </Header>
-                  {unverifiedProviders.map((provider) => (
-                    <ListBox.Item
-                      id={provider.name}
-                      key={provider.name}
-                      textValue={mapProvider(provider.name)}
-                    >
-                      {mapProvider(provider.name)}
-                    </ListBox.Item>
-                  ))}
-                </ListBox.Section>
-              ) : null}
-            </ListBox>
-          </ComboBox.Popover>
-        </ComboBox>
-      </fieldset>
-
-      {selectedProvider === "openhands" && (
-        <div className="flex flex-col gap-2">
-          <HelpLink
-            testId="openhands-account-help"
-            text={t(I18nKey.SETTINGS$NEED_OPENHANDS_ACCOUNT)}
-            linkText={t(I18nKey.SETTINGS$CLICK_HERE)}
-            href={PRODUCT_URL.PRODUCTION}
-            size="settings"
-            linkColor="white"
-          />
-        </div>
-      )}
-
-      <fieldset className="flex flex-col gap-2.5 w-full">
+      <fieldset className="flex w-full flex-col gap-2.5">
         <label className={cn("text-sm", labelClassName)}>
           {t(I18nKey.LLM$MODEL)}
-          {useLiveList ? (
-            <span
-              data-testid="live-models-hint"
-              className="ml-2 text-xs text-muted"
-            >
-              ({liveModels.length} from endpoint)
-            </span>
-          ) : null}
         </label>
         <div className="relative">
           <ComboBox
@@ -371,11 +381,16 @@ export function ModelSelector({
             allowsEmptyCollection
             isRequired
             aria-label={t(I18nKey.LLM$MODEL)}
-            onSelectionChange={(key) => {
-              if (key?.toString()) handleChangeModel(key.toString());
+            isOpen={isOpen}
+            onOpenChange={handleOpenChange}
+            inputValue={query}
+            onInputChange={(value) => {
+              setQuery(value);
+              if (!value && step === "provider") clear();
             }}
-            isDisabled={isDisabled || !selectedProvider}
-            selectedKey={selectedModel}
+            onSelectionChange={handleSelectionChange}
+            isDisabled={isDisabled}
+            selectedKey={step === "provider" ? selectedProvider : selectedModel}
           >
             <ComboBox.InputGroup
               className={cn(
@@ -387,6 +402,17 @@ export function ModelSelector({
                 testId="llm-model-input"
                 name="llm-model-input"
               />
+              {isSelectedModelFree && selectedModel ? (
+                <span
+                  data-testid="selected-free-model-badge"
+                  className={cn(
+                    freeModelBadgeClassName,
+                    "pointer-events-none absolute right-10 top-1/2 z-10 -translate-y-1/2",
+                  )}
+                >
+                  {FREE_MODEL_BADGE_LABEL}
+                </span>
+              ) : null}
               {isLoadingModels ? (
                 <Spinner
                   size="sm"
@@ -402,75 +428,114 @@ export function ModelSelector({
               className={comboBoxPopoverClassName}
               onWheel={stopWheelPropagation}
             >
+              {step === "model" && (
+                <button
+                  type="button"
+                  data-testid="model-picker-back"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    preserveStepOnOpenRef.current = true;
+                    setStep("provider");
+                    setQuery("");
+                  }}
+                  className="flex shrink-0 items-center gap-1 px-3.5 py-2 text-left text-sm text-text-secondary hover:bg-interactive-hover hover:text-foreground"
+                >
+                  <ChevronLeft className="size-4 shrink-0" aria-hidden />
+                  <span className="font-medium">
+                    {selectedProvider
+                      ? mapProvider(selectedProvider)
+                      : t(I18nKey.MODEL_SELECTOR$ALL_PROVIDERS)}
+                  </span>
+                </button>
+              )}
               <ListBox className={comboBoxListBoxClassName}>
-                <ListBox.Section>
-                  <Header className="text-muted">
-                    {useLiveList
-                      ? "From endpoint"
-                      : t(I18nKey.MODEL_SELECTOR$VERIFIED)}
-                  </Header>
-                  {verifiedModels.map((model) => (
-                    <ListBox.Item
-                      key={model.name}
-                      id={model.name}
-                      textValue={model.name}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate">{model.name}</span>
-                        {model.free ? (
-                          <span className={freeModelBadgeClassName}>
-                            {FREE_MODEL_BADGE_LABEL}
-                          </span>
-                        ) : null}
-                      </span>
-                    </ListBox.Item>
-                  ))}
-                </ListBox.Section>
-                {unverifiedModels.length > 0 ? (
-                  <ListBox.Section>
-                    <Header className="text-muted">
-                      {t(I18nKey.MODEL_SELECTOR$OTHERS)}
-                    </Header>
-                    {unverifiedModels.map((model) => (
+                {step === "provider" ? (
+                  <>
+                    <ListBox.Section>
+                      <Header className="text-muted">
+                        {t(I18nKey.MODEL_SELECTOR$RECOMMENDED)}
+                      </Header>
+                      {recommendedProviders.map(renderProviderItem)}
+                    </ListBox.Section>
+                    {remainingProviders.length > 0 ? (
+                      <ListBox.Section>
+                        <Header className="text-muted">
+                          {t(I18nKey.MODEL_SELECTOR$ALL_PROVIDERS)}
+                        </Header>
+                        {remainingProviders.map(renderProviderItem)}
+                      </ListBox.Section>
+                    ) : null}
+                    {unverifiedProviders.length > 0 ? (
+                      <ListBox.Section>
+                        <Header className="text-muted">
+                          {t(I18nKey.MODEL_SELECTOR$OTHERS)}
+                        </Header>
+                        {unverifiedProviders.map(renderProviderItem)}
+                      </ListBox.Section>
+                    ) : null}
+                  </>
+                ) : (
+                  <>
+                    <ListBox.Section>
+                      <Header className="text-muted">
+                        {useLiveList
+                          ? `${t(I18nKey.MODEL_SELECTOR$FROM_ENDPOINT)} (${providerModels.length})`
+                          : t(I18nKey.MODEL_SELECTOR$VERIFIED)}
+                      </Header>
+                      {verifiedModels.map(renderModelItem)}
+                    </ListBox.Section>
+                    {unverifiedModels.length > 0 ? (
+                      <ListBox.Section>
+                        <Header className="text-muted">
+                          {t(I18nKey.MODEL_SELECTOR$OTHERS)}
+                        </Header>
+                        {unverifiedModels.map(renderModelItem)}
+                      </ListBox.Section>
+                    ) : null}
+                    {showCustomModelRow ? (
                       <ListBox.Item
-                        data-testid={`model-item-${model.name}`}
-                        key={model.name}
-                        id={model.name}
-                        textValue={model.name}
+                        id={CUSTOM_MODEL_ITEM_ID}
+                        textValue={trimmedQuery}
+                        data-testid="model-picker-custom-option"
+                        className="data-[selected=true]:bg-interactive-hover"
                       >
-                        {model.name}
+                        <span className="flex min-w-0 items-center gap-2">
+                          <Plus className="size-3.5 shrink-0" aria-hidden />
+                          <span className="truncate">
+                            {t(I18nKey.MODEL_PICKER$USE_CUSTOM_MODEL, {
+                              name: trimmedQuery,
+                            })}
+                          </span>
+                        </span>
                       </ListBox.Item>
-                    ))}
-                  </ListBox.Section>
+                    ) : null}
+                  </>
+                )}
+                {showEmptyState ? (
+                  <ListBox.Item
+                    id={EMPTY_RESULTS_ITEM_ID}
+                    textValue={
+                      trimmedQuery || t(I18nKey.MODEL_PICKER$NO_RESULTS)
+                    }
+                    isDisabled
+                  >
+                    <span className="text-muted">
+                      {t(I18nKey.MODEL_PICKER$NO_RESULTS)}
+                    </span>
+                  </ListBox.Item>
                 ) : null}
               </ListBox>
             </ComboBox.Popover>
           </ComboBox>
-          {isSelectedModelFree && selectedModel ? (
-            <>
-              <span
-                ref={selectedModelMeasureRef}
-                className="pointer-events-none absolute left-3 top-1/2 whitespace-pre text-sm opacity-0"
-                aria-hidden
-              >
-                {selectedModel}
-              </span>
-              <span
-                data-testid="selected-free-model-badge"
-                className={cn(
-                  freeModelBadgeClassName,
-                  "pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 left-(--selected-model-badge-left)",
-                )}
-                style={
-                  {
-                    "--selected-model-badge-left": `calc(0.75rem + ${selectedModelTextWidth}px + 0.5rem)`,
-                  } as React.CSSProperties
-                }
-              >
-                {FREE_MODEL_BADGE_LABEL}
-              </span>
-            </>
-          ) : null}
+          {/* FormData contract: the settings flows read the provider/model
+              display values from these named fields. */}
+          <input
+            type="hidden"
+            name="llm-provider-input"
+            data-testid="llm-provider-input"
+            value={selectedProvider ? mapProvider(selectedProvider) : ""}
+            readOnly
+          />
         </div>
         {modelsError && (
           <p data-testid="models-error" className="text-danger text-xs">
@@ -482,6 +547,16 @@ export function ModelSelector({
                 )
               : t(I18nKey.CONFIGURATION$ERROR_FETCH_MODELS)}
           </p>
+        )}
+        {selectedProvider === "openhands" && (
+          <HelpLink
+            testId="openhands-account-help"
+            text={t(I18nKey.SETTINGS$NEED_OPENHANDS_ACCOUNT)}
+            linkText={t(I18nKey.SETTINGS$CLICK_HERE)}
+            href={PRODUCT_URL.PRODUCTION}
+            size="settings"
+            linkColor="white"
+          />
         )}
         {selectedProvider === "openhands" && freeModelNames.length > 0 ? (
           <FreeOpenHandsModelsNote

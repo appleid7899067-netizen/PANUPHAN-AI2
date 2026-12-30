@@ -17,6 +17,13 @@ import { Typography } from "#/ui/typography";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { getLockedCloudHost } from "#/api/agent-server-config";
+import { ModelMenuSearchItem } from "#/components/shared/model-picker/model-picker-search-field";
+import {
+  filterItemsByQuery,
+  groupItemsByTitle,
+  providerPrefixOf,
+} from "#/utils/model-picker";
+import { mapProvider } from "#/utils/map-provider";
 import { chatInputPillButtonClassName } from "#/utils/form-control-classes";
 import React from "react";
 
@@ -89,10 +96,73 @@ export function ChatInputModelMenuContent({
     onClose();
   };
 
+  const [modelQuery, setModelQuery] = React.useState("");
+  const acpOptionCount =
+    model.availableAcpModels.length + (model.agentDefaultLabel ? 1 : 0);
+  const showModelSearch = acpOptionCount > 4;
+  const filteredAcpModels = filterItemsByQuery(
+    model.availableAcpModels,
+    modelQuery,
+    (option) => [option.label, option.id],
+  );
+  const showDefaultRow =
+    Boolean(model.agentDefaultLabel) &&
+    filterItemsByQuery(
+      [{ label: model.agentDefaultLabel ?? "" }],
+      modelQuery,
+      (option) => [option.label],
+    ).length > 0;
+  const acpSections = groupItemsByTitle(filteredAcpModels, (option) => {
+    const prefix = providerPrefixOf(option.id);
+    return prefix ? mapProvider(prefix) : null;
+  });
+  const showSectionHeaders =
+    acpSections.length > 1 && acpSections.some((s) => s.title !== null);
+
+  const renderAcpOption = (option: { id: string | null; label: string }) => {
+    const isSelected = option.id === model.selectedModelId;
+    return (
+      <ContextMenuListItem
+        key={option.id ?? ""}
+        testId={`chat-input-acp-model-option-${option.id ?? "agent-default"}`}
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          handleSelectAcpModel(option.id);
+        }}
+        className={cn(
+          "flex items-center gap-2",
+          isSelected && "bg-interactive-hover",
+        )}
+      >
+        <span className="flex min-w-0 flex-1 flex-col" title={option.label}>
+          <span className="truncate text-sm leading-5">{option.label}</span>
+          {option.id && option.id !== option.label ? (
+            <span className="truncate text-xs leading-4 text-muted">
+              {option.id}
+            </span>
+          ) : null}
+        </span>
+        {isSelected && (
+          <CheckIcon width={14} height={14} className="shrink-0" aria-hidden />
+        )}
+      </ContextMenuListItem>
+    );
+  };
+
   return (
     <>
       {model.showAcpPicker ? (
         <>
+          {showModelSearch && (
+            <ModelMenuSearchItem
+              value={modelQuery}
+              onChange={setModelQuery}
+              placeholder={t(I18nKey.MODEL_PICKER$SEARCH_MODELS)}
+              testId="chat-input-model-search"
+              focusOnMount
+            />
+          )}
           {/* role="presentation" keeps this a valid <li> child of the
               ContextMenu <ul> without exposing the section label as a
               selectable menu item (the label text is still announced). */}
@@ -101,44 +171,33 @@ export function ChatInputModelMenuContent({
               {t(I18nKey.MODEL$AVAILABLE_MODELS)}
             </Typography.Text>
           </li>
-          {[
-            ...(model.agentDefaultLabel
-              ? [{ id: null, label: model.agentDefaultLabel }]
-              : []),
-            ...model.availableAcpModels,
-          ].map((option) => {
-            const isSelected = option.id === model.selectedModelId;
-            return (
-              <ContextMenuListItem
-                key={option.id ?? ""}
-                testId={`chat-input-acp-model-option-${option.id ?? "agent-default"}`}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  handleSelectAcpModel(option.id);
-                }}
-                className={cn(
-                  "flex items-center gap-2",
-                  isSelected && "bg-interactive-hover",
-                )}
+          {showDefaultRow &&
+            renderAcpOption({
+              id: null,
+              label: model.agentDefaultLabel ?? "",
+            })}
+          {acpSections.map((section) => (
+            <React.Fragment key={section.key}>
+              {showSectionHeaders && section.title ? (
+                <li role="presentation" className="px-2 pb-0.5 pt-2">
+                  <Typography.Text className="text-2xs font-medium uppercase leading-4 tracking-wide text-text-dim">
+                    {section.title}
+                  </Typography.Text>
+                </li>
+              ) : null}
+              {section.items.map(renderAcpOption)}
+            </React.Fragment>
+          ))}
+          {modelQuery.trim() &&
+            filteredAcpModels.length === 0 &&
+            !showDefaultRow && (
+              <li
+                role="presentation"
+                className="px-2 py-1.5 text-sm text-muted"
               >
-                <span
-                  className="flex-1 truncate text-sm leading-5"
-                  title={option.label}
-                >
-                  {option.label}
-                </span>
-                {isSelected && (
-                  <CheckIcon
-                    width={14}
-                    height={14}
-                    className="shrink-0"
-                    aria-hidden
-                  />
-                )}
-              </ContextMenuListItem>
-            );
-          })}
+                {t(I18nKey.MODEL_PICKER$NO_RESULTS)}
+              </li>
+            )}
           {model.effortChoices.length > 0 && (
             <li role="presentation" className="px-2 pt-2 pb-1">
               <Typography.Text className="text-2xs font-medium text-text-dim uppercase tracking-wide leading-4">

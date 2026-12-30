@@ -72,11 +72,11 @@ function renderWithQuery(ui: React.ReactElement) {
 }
 
 describe("ModelSelector", () => {
-  it("should display the provider selector", async () => {
+  it("should list providers when opened", async () => {
     const user = userEvent.setup();
     renderWithQuery(<ModelSelector />);
 
-    const selector = screen.getByLabelText("LLM Provider");
+    const selector = screen.getByLabelText("LLM Model");
     expect(selector).toBeInTheDocument();
 
     await user.click(selector);
@@ -86,35 +86,14 @@ describe("ModelSelector", () => {
     expect(screen.getByText("VertexAI")).toBeInTheDocument();
   });
 
-  it("should disable the model selector if the provider is not selected", async () => {
+  it("should drill from providers into that provider's models", async () => {
     const user = userEvent.setup();
     renderWithQuery(<ModelSelector />);
 
-    const modelSelector = screen.getByLabelText("LLM Model");
-    expect(modelSelector).toBeDisabled();
+    await user.click(screen.getByLabelText("LLM Model"));
+    await user.click(screen.getByTestId("provider-item-azure"));
 
-    const providerSelector = screen.getByLabelText("LLM Provider");
-    await user.click(providerSelector);
-
-    const vertexAI = screen.getByText("VertexAI");
-    await user.click(vertexAI);
-
-    expect(modelSelector).not.toBeDisabled();
-  });
-
-  it("should display the model selector", async () => {
-    const user = userEvent.setup();
-    renderWithQuery(<ModelSelector />);
-
-    const providerSelector = screen.getByLabelText("LLM Provider");
-    await user.click(providerSelector);
-
-    const azureProvider = screen.getByText("Azure");
-    await user.click(azureProvider);
-
-    const modelSelector = screen.getByLabelText("LLM Model");
-    await user.click(modelSelector);
-
+    // The panel stays open on the model step — no second field to open.
     expect(screen.getByText("ada")).toBeInTheDocument();
     expect(screen.getByText("gpt-35-turbo")).toBeInTheDocument();
   });
@@ -125,34 +104,30 @@ describe("ModelSelector", () => {
 
     renderWithQuery(<ModelSelector onChange={onChange} />);
 
-    const providerSelector = screen.getByLabelText("LLM Provider");
-    await user.click(providerSelector);
-    await user.click(screen.getByText("Azure"));
-
-    const modelSelector = screen.getByLabelText("LLM Model");
-    await user.click(modelSelector);
-    await user.click(screen.getByText("ada"));
+    await user.click(screen.getByLabelText("LLM Model"));
+    await user.click(screen.getByTestId("provider-item-azure"));
+    await user.click(screen.getByTestId("model-item-ada"));
 
     expect(onChange).toHaveBeenNthCalledWith(1, "azure", null);
     expect(onChange).toHaveBeenNthCalledWith(2, "azure", "ada");
+    // Selecting a model closes the panel and shows the bare model name.
+    expect(screen.getByLabelText("LLM Model")).toHaveValue("ada");
   });
 
   it("should have a default value if passed", async () => {
     renderWithQuery(<ModelSelector currentModel="azure/ada" />);
 
     await waitFor(() => {
-      expect(screen.getByLabelText("LLM Provider")).toHaveValue("Azure");
+      expect(screen.getByTestId("llm-provider-input")).toHaveValue("Azure");
       expect(screen.getByLabelText("LLM Model")).toHaveValue("ada");
     });
   });
 
-  it("should not render placeholder text on the provider or model inputs", () => {
+  it("should not render placeholder text on the closed field", () => {
     renderWithQuery(<ModelSelector />);
 
-    const providerInput = screen.getByLabelText("LLM Provider");
     const modelInput = screen.getByLabelText("LLM Model");
 
-    expect(providerInput.getAttribute("placeholder") ?? "").toBe("");
     expect(modelInput.getAttribute("placeholder") ?? "").toBe("");
   });
 
@@ -162,84 +137,116 @@ describe("ModelSelector", () => {
     const onChange = vi.fn();
     renderWithQuery(<ModelSelector onChange={onChange} />);
 
-    // Act: filter to and commit the Azure provider with Enter.
-    const providerSelector = screen.getByLabelText("LLM Provider");
-    await user.click(providerSelector);
-    await user.clear(providerSelector);
+    // Act: filter to and commit the Azure provider with Enter; the panel
+    // drills into Azure's models.
+    await user.click(screen.getByLabelText("LLM Model"));
     await user.keyboard("azur{ArrowDown}{Enter}");
 
     // Assert
     expect(onChange).toHaveBeenNthCalledWith(1, "azure", null);
-    expect(providerSelector).toHaveValue("Azure");
 
-    // Act: commit the first Azure model with the keyboard.
-    const modelSelector = screen.getByLabelText("LLM Model");
-    await user.click(modelSelector);
-    await user.keyboard("{ArrowDown}{Enter}");
+    // Act: filter and commit the first Azure model with the keyboard.
+    await user.keyboard("ada{ArrowDown}{Enter}");
 
     // Assert
     expect(onChange).toHaveBeenNthCalledWith(2, "azure", "ada");
-    expect(modelSelector).toHaveValue("ada");
+    expect(screen.getByLabelText("LLM Model")).toHaveValue("ada");
   });
 
-  it("reverts a typed provider name that is not committed on blur", async () => {
+  it("keeps the current selection when the panel closes without picking", async () => {
     // Arrange
     const user = userEvent.setup();
     const onChange = vi.fn();
     renderWithQuery(
       <div>
         <ModelSelector currentModel="azure/ada" onChange={onChange} />
-        <button type="button">Outside</button>
+        <button type="button" data-testid="outside-button" />
       </div>,
     );
-    const providerSelector = screen.getByLabelText("LLM Provider");
-    await waitFor(() => expect(providerSelector).toHaveValue("Azure"));
+    await waitFor(() =>
+      expect(screen.getByTestId("llm-provider-input")).toHaveValue("Azure"),
+    );
 
-    // Act: type a partial provider name and blur without committing it.
-    await user.click(providerSelector);
+    // Act: open the panel, type a filter, then click away without picking.
+    await user.click(screen.getByLabelText("LLM Model"));
     await user.keyboard("open");
-    await user.click(screen.getByText("Outside"));
+    await user.click(screen.getByTestId("outside-button"));
 
     // Assert: neither the provider nor the model selection changes.
     expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId("llm-provider-input")).toHaveValue("Azure");
     expect(screen.getByLabelText("LLM Model")).toHaveValue("ada");
   });
 
-  it("clears provider and model when the provider input is emptied", async () => {
+  it("keeps the current selection when Escape closes the panel", async () => {
     // Arrange
     const user = userEvent.setup();
     const onChange = vi.fn();
     renderWithQuery(
       <ModelSelector currentModel="azure/ada" onChange={onChange} />,
     );
-    const providerSelector = screen.getByLabelText("LLM Provider");
-    await waitFor(() => expect(providerSelector).toHaveValue("Azure"));
-    onChange.mockClear();
+    await waitFor(() =>
+      expect(screen.getByTestId("llm-provider-input")).toHaveValue("Azure"),
+    );
 
-    // Act
-    await user.click(providerSelector);
-    await user.clear(providerSelector);
+    // Act: open the panel and dismiss it with Escape.
+    await user.click(screen.getByLabelText("LLM Model"));
+    await user.keyboard("{Escape}");
 
-    // Assert: the model input is disabled and emptied with the provider.
-    const modelSelector = screen.getByLabelText("LLM Model");
-    expect(modelSelector).toBeDisabled();
-    expect(modelSelector).toHaveValue("");
+    // Assert: the panel is closed and the selection is untouched.
     expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("LLM Model")).toHaveValue("ada");
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
   });
 
-  it("renders a single field border on provider and model comboboxes", () => {
+  it("returns to the provider list with the back button without changing the selection", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithQuery(
+      <ModelSelector currentModel="azure/ada" onChange={onChange} />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("llm-provider-input")).toHaveValue("Azure"),
+    );
+
+    // Act: the panel opens on the model step (provider already chosen).
+    await user.click(screen.getByLabelText("LLM Model"));
+    await user.click(screen.getByTestId("model-picker-back"));
+
+    // Assert: providers are listed again and nothing was reported changed.
+    expect(screen.getByText("OpenAI")).toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId("llm-provider-input")).toHaveValue("Azure");
+  });
+
+  it("offers a typed custom model that is not in the catalog", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderWithQuery(<ModelSelector onChange={onChange} />);
+
+    await user.click(screen.getByLabelText("LLM Model"));
+    await user.click(screen.getByTestId("provider-item-azure"));
+    await user.keyboard("my-custom-model");
+
+    await user.click(screen.getByTestId("model-picker-custom-option"));
+
+    expect(onChange).toHaveBeenNthCalledWith(1, "azure", null);
+    expect(onChange).toHaveBeenNthCalledWith(2, "azure", "my-custom-model");
+    expect(screen.getByLabelText("LLM Model")).toHaveValue("my-custom-model");
+  });
+
+  it("renders a single field border on the combobox", () => {
     // Arrange / Act
     renderWithQuery(<ModelSelector />);
 
     // Assert
-    for (const testId of ["llm-provider-input", "llm-model-input"]) {
-      const input = screen.getByTestId(testId);
-      expect(input.className).toContain("border-0");
-      expect(input.className).toContain("bg-transparent");
-      expect(input.className).toContain("focus:ring-0");
-      const group = input.closest('[data-slot="combo-box-input-group"]');
-      expect(group?.className).toContain("border-control");
-      expect(group?.className).toContain("focus-within:ring-1");
-    }
+    const input = screen.getByTestId("llm-model-input");
+    expect(input.className).toContain("border-0");
+    expect(input.className).toContain("bg-transparent");
+    expect(input.className).toContain("focus:ring-0");
+    const group = input.closest('[data-slot="combo-box-input-group"]');
+    expect(group?.className).toContain("border-control");
+    expect(group?.className).toContain("focus-within:ring-1");
   });
 });

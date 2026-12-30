@@ -3,7 +3,10 @@ import {
   isAxiosErrorWithErrorField,
   isAxiosErrorWithMessageField,
 } from "./type-guards";
-import { getUserFacingConnectionErrorMessage } from "./user-facing-error";
+import {
+  getUserFacingConnectionErrorMessage,
+  localizeConnectionErrorMessage,
+} from "./user-facing-error";
 import { getApiErrorMessage } from "./api-error-message";
 import { isSdkHttpError } from "./sdk-http-error";
 
@@ -51,8 +54,10 @@ export const retrieveAxiosErrorMessage = (error: unknown): string => {
     errorMessage = null;
   }
 
-  const userFacingMessage = getUserFacingConnectionErrorMessage(
-    shouldPreferExtractedMessage ? (errorMessage ?? error) : error,
+  const userFacingMessage = localizeConnectionErrorMessage(
+    getUserFacingConnectionErrorMessage(
+      shouldPreferExtractedMessage ? (errorMessage ?? error) : error,
+    ),
   );
   return userFacingMessage ?? errorMessage ?? "";
 };

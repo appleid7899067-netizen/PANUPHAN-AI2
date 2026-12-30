@@ -64,7 +64,11 @@ export const downloadBlob = (blob: Blob, filename: string): void => {
   link.download = filename;
   document.body.appendChild(link);
   link.click();
-  document.body.removeChild(link);
+  // `link.remove()` rather than `document.body.removeChild(link)`:
+  // removeChild throws NotFoundError when the node is already detached
+  // (click navigated, or the DOM was mutated under React), and that raw
+  // DOMException message was surfacing to users.
+  link.remove();
   window.URL.revokeObjectURL(url);
 };
 

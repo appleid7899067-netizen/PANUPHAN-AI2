@@ -51,9 +51,19 @@ export async function sendMessageWithAttachments(options: {
     throw new Error(validation.errorMessage ?? "Invalid attachments");
   }
 
-  const imageUrls = await Promise.all(
+  // An image that fails conversion (unreadable format) falls back to a
+  // workspace upload instead of failing the whole send.
+  const embedResults = await Promise.allSettled(
     imagesToEmbed.map((image) => convertImageToBase64(image)),
   );
+  const imageUrls = embedResults.flatMap((result) =>
+    result.status === "fulfilled" ? [result.value] : [],
+  );
+  embedResults.forEach((result, index) => {
+    if (result.status === "rejected") {
+      filesToUpload.push(imagesToEmbed[index]);
+    }
+  });
 
   assertActiveEnvironment(environment);
   const runtime = await resolveConversationRuntime(conversationId);
@@ -61,7 +71,12 @@ export async function sendMessageWithAttachments(options: {
 
   const { skipped_files: skippedFiles, uploaded_files: uploadedFiles } =
     filesToUpload.length > 0
-      ? await uploadFilesToConversation(conversationId, filesToUpload)
+      ? await uploadFilesToConversation(
+          conversationId,
+          filesToUpload,
+          undefined,
+          runtime,
+        )
       : { skipped_files: [], uploaded_files: [] };
 
   if (options.requireAllAttachments && skippedFiles.length > 0) {

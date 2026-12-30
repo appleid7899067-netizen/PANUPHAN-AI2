@@ -23,6 +23,7 @@ const {
     addImageLoading: vi.fn(),
     removeImageLoading: vi.fn(),
     markImagesAsPasted: vi.fn(),
+    markImagesAsUploadAsFile: vi.fn(),
   },
 }));
 

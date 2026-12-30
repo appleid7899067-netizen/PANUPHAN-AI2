@@ -87,6 +87,18 @@ describe("conversation store", () => {
       );
     });
 
+    it("marks images as upload-as-file idempotently", () => {
+      useConversationStore.getState().markImagesAsUploadAsFile(["a.heic"]);
+      useConversationStore
+        .getState()
+        .markImagesAsUploadAsFile(["a.heic", "b.heic"]);
+
+      expect(useConversationStore.getState().imagesMarkedUploadAsFile).toEqual([
+        "a.heic",
+        "b.heic",
+      ]);
+    });
+
     it("clears marks when an image is removed", () => {
       const image = new File(["x"], "paste.png", { type: "image/png" });
       useConversationStore.getState().addImages([image]);

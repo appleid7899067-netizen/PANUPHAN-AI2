@@ -2738,9 +2738,20 @@ describe("AgentServerConversationService", () => {
         ),
       );
 
-      await expect(
-        AgentServerConversationService.sendMessage("conv-cloud", message),
-      ).rejects.toThrow("Conversation sandbox is still starting");
+      vi.useFakeTimers();
+      try {
+        const sending = AgentServerConversationService.sendMessage(
+          "conv-cloud",
+          message,
+        );
+        const assertion = expect(sending).rejects.toThrow(
+          "Conversation sandbox is still starting",
+        );
+        await vi.advanceTimersByTimeAsync(35_000);
+        await assertion;
+      } finally {
+        vi.useRealTimers();
+      }
       expect(proxyRequests).toHaveLength(0);
     });
 
@@ -4114,11 +4125,20 @@ describe("AgentServerConversationService", () => {
           ),
         );
 
-        await expect(
-          AgentServerConversationService.sendMessage("conv-cloud", message),
-        ).rejects.toThrow(
-          "Conversation sandbox is still starting. Wait for it to finish, then try again.",
-        );
+        vi.useFakeTimers();
+        try {
+          const sending = AgentServerConversationService.sendMessage(
+            "conv-cloud",
+            message,
+          );
+          const assertion = expect(sending).rejects.toThrow(
+            "Conversation sandbox is still starting. Wait for it to finish, then try again.",
+          );
+          await vi.advanceTimersByTimeAsync(35_000);
+          await assertion;
+        } finally {
+          vi.useRealTimers();
+        }
         expect(proxyRequests).toHaveLength(0);
       },
     );

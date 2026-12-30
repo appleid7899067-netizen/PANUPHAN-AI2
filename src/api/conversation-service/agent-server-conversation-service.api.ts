@@ -30,6 +30,7 @@ import {
   getEffectiveLocalBackend,
 } from "../backend-registry/active-store";
 import { callCloudProxy } from "../cloud/proxy";
+import { waitForCloudConversationRuntime } from "../cloud/conversation-runtime";
 import { activeOrgForBackend } from "../cloud/client";
 import ProfilesService, {
   type ProfileListResponse,
@@ -152,6 +153,7 @@ function invalidConversationResponse(): Error {
 async function resolveCloudConversationRuntime(
   conversationId: string,
   runtime?: ConversationRuntimeContext | null,
+  waitTimeoutMs = 0,
 ): Promise<
   ConversationRuntimeContext & {
     conversationUrl: string;
@@ -162,9 +164,15 @@ async function resolveCloudConversationRuntime(
   let sessionApiKey = runtime?.sessionApiKey?.trim() ?? null;
 
   if (!conversationUrl || !sessionApiKey) {
-    const [conversation] = await batchGetCloudConversations([conversationId]);
-    conversationUrl = conversation?.conversation_url?.trim() ?? null;
-    sessionApiKey = conversation?.session_api_key?.trim() ?? null;
+    // Send paths pass a wait window: a just-started sandbox may not have
+    // published its runtime coordinates yet, and that lag must not fail
+    // the send permanently. Other callers keep the one-shot behavior.
+    const polled = await waitForCloudConversationRuntime(
+      conversationId,
+      waitTimeoutMs,
+    );
+    conversationUrl = polled.conversationUrl;
+    sessionApiKey = polled.sessionApiKey;
   }
 
   if (!conversationUrl || !sessionApiKey) {
@@ -774,19 +782,16 @@ class AgentServerConversationService {
 
     if (active.kind === "cloud") {
       // Cloud runtimes live at a per-conversation host whose URL + session
-      // API key come from the App API. Resolve them first, then call the
-      // runtime directly (CORS allowlisted for the Canvas origin).
-      if (!conversationUrl || !sessionApiKey) {
-        const [conversation] = await batchGetCloudConversations([
-          conversationId,
-        ]);
-        conversationUrl = conversation?.conversation_url?.trim() ?? null;
-        sessionApiKey = conversation?.session_api_key?.trim() ?? null;
-      }
-
-      if (!conversationUrl || !sessionApiKey) {
-        throw new Error(CONVERSATION_SANDBOX_STARTING_MESSAGE);
-      }
+      // API key come from the App API. Resolve them first (waiting briefly
+      // for a just-started sandbox to publish them), then call the runtime
+      // directly (CORS allowlisted for the Canvas origin).
+      const cloudRuntime = await resolveCloudConversationRuntime(
+        conversationId,
+        runtime,
+        30_000,
+      );
+      conversationUrl = cloudRuntime.conversationUrl;
+      sessionApiKey = cloudRuntime.sessionApiKey;
     }
 
     await new ConversationClient(

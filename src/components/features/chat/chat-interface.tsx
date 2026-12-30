@@ -80,7 +80,10 @@ import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { I18nKey } from "#/i18n/declaration";
 import { hasConversationStarted } from "./components/resolve-picker-kind";
 import { ComposerDockedProvider } from "#/context/composer-docked-context";
-import { isContentEmpty } from "./utils/chat-input.utils";
+import {
+  isContentEmpty,
+  partitionImagesForUpload,
+} from "./utils/chat-input.utils";
 
 // Ctrl/Cmd+Enter in a text field that holds text belongs to that field (the
 // composer sends it); an empty field or any other target builds the plan.
@@ -578,14 +581,35 @@ export function ChatInterface({
       return; // Stop processing if validation fails
     }
 
-    const promises = images.map((image) => convertImageToBase64(image));
-    const imageUrls = await Promise.all(promises);
+    // Images marked "upload as file" travel as workspace files; the rest
+    // embed as base64. An image that fails conversion falls back to
+    // upload instead of failing the whole send.
+    const { imagesToEmbed, imagesAsFiles } = partitionImagesForUpload(
+      images,
+      useConversationStore.getState().imagesMarkedUploadAsFile,
+    );
+    const embedResults = await Promise.allSettled(
+      imagesToEmbed.map((image) => convertImageToBase64(image)),
+    );
+    const imageUrls = embedResults.flatMap((result) =>
+      result.status === "fulfilled" ? [result.value] : [],
+    );
+    const filesToUpload = [
+      ...files,
+      ...imagesAsFiles,
+      ...imagesToEmbed.filter(
+        (_, index) => embedResults[index].status === "rejected",
+      ),
+    ];
 
     const timestamp = new Date().toISOString();
 
     const { skipped_files: skippedFiles, uploaded_files: uploadedFiles } =
-      files.length > 0
-        ? await uploadFiles({ conversationId: conversationId!, files })
+      filesToUpload.length > 0
+        ? await uploadFiles({
+            conversationId: conversationId!,
+            files: filesToUpload,
+          })
         : { skipped_files: [], uploaded_files: [] };
 
     if (skippedFiles.length && errorCode === STARTUP_UPLOAD_ERROR_CODE) {

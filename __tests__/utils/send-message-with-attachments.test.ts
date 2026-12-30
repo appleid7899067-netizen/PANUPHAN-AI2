@@ -90,10 +90,12 @@ describe("sendMessageWithAttachments", () => {
       documentFile,
       imageFile,
     ]);
-    expect(mocks.upload).toHaveBeenCalledWith("conversation-1", [
-      documentFile,
-      imageFile,
-    ]);
+    expect(mocks.upload).toHaveBeenCalledWith(
+      "conversation-1",
+      [documentFile, imageFile],
+      undefined,
+      { kind: "remote" },
+    );
     expect(mocks.toast).toHaveBeenCalledWith("large.png was skipped");
     expect(mocks.sendMessage).toHaveBeenCalledWith(
       "conversation-1",
@@ -180,5 +182,24 @@ describe("sendMessageWithAttachments", () => {
     await expect(sendMessageWithAttachments(options())).rejects.toThrow(
       "Invalid attachments",
     );
+  });
+
+  it("falls back to uploading an image whose conversion fails", async () => {
+    mocks.convert.mockRejectedValue(new Error("cannot decode"));
+
+    const result = await sendMessageWithAttachments(options());
+
+    expect(mocks.upload).toHaveBeenCalledWith(
+      "conversation-1",
+      [documentFile, imageFile, image],
+      undefined,
+      { kind: "remote" },
+    );
+    expect(result.imageUrls).toEqual([]);
+    expect(mocks.sendMessage.mock.calls[0][1].content).toEqual([
+      expect.objectContaining({
+        text: expect.stringContaining("/workspace/large.png"),
+      }),
+    ]);
   });
 });

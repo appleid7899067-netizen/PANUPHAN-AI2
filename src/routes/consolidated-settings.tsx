@@ -13,6 +13,7 @@ import { MetaLlmSettingsView } from "#/components/features/settings/meta-llm-pro
 import { AgentProfilesLocalView } from "#/components/features/settings/agent-profiles";
 import { SecretsSettingsScreen } from "./secrets-settings";
 import { SkillsSettingsScreen } from "./skills-settings";
+import { MemorySettingsScreen } from "./memory-settings";
 import { Typography } from "#/ui/typography";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
@@ -106,6 +107,7 @@ const SECTION_AGENT_PROFILES = "agent-profiles";
 const SECTION_META_LLM = "meta-llm";
 const SECTION_SKILLS = "skills";
 const SECTION_AGENT_CONTEXT = "agent-context";
+const SECTION_MEMORY = "memory";
 const SECTION_CONDENSER = "condenser";
 const SECTION_CONVERSATION_LIMITS = "conversation-limits";
 const SECTION_RUNTIME = "runtime";
@@ -208,6 +210,16 @@ export default function ConsolidatedSettingsScreen() {
           title={t(I18nKey.SETTINGS$NAV_AGENT_CONTEXT)}
         >
           <AgentContextSettingsScreen />
+        </SettingsSection>
+      )}
+
+      {showSection(SECTION_MEMORY) && (
+        <SettingsSection
+          id={SECTION_MEMORY}
+          title={t(I18nKey.SETTINGS$NAV_MEMORY)}
+          subtitle={t(I18nKey.SETTINGS$PAGE_MEMORY_SUBLINE)}
+        >
+          <MemorySettingsScreen />
         </SettingsSection>
       )}
 

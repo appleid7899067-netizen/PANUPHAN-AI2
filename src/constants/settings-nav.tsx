@@ -144,6 +144,16 @@ export const OSS_NAV_ITEMS: SettingsNavItem[] = [
     keywords: ["memory", "note", "recall", "ความจำ", "บันทึก", "จดจำ"],
   },
   {
+    // User-visible notes (remember/search/edit/export). Browser-local on
+    // the web; exports to the agent workspace's MEMORY.md layout.
+    icon: <Brain className="size-4" strokeWidth={2} aria-hidden />,
+    to: "/settings/memory",
+    text: "SETTINGS$NAV_MEMORY",
+    group: I18nKey.SETTINGS$GROUP_AGENT_BEHAVIOR,
+    subtitle: "SETTINGS$PAGE_MEMORY_SUBLINE",
+    keywords: ["memory", "remember", "note", "ความจำ", "จดจำ", "บันทึก"],
+  },
+  {
     icon: <MemoryIcon width={16} height={16} />,
     to: "/settings/condenser",
     text: "SETTINGS$NAV_CONDENSER",
@@ -261,6 +271,7 @@ const CONSOLIDATED_SECTION_HASH: Record<string, string> = {
   "/settings/mcp": "mcp",
   "/settings/skills": "skills",
   "/settings/agent-context": "agent-context",
+  "/settings/memory": "memory",
   "/settings/condenser": "condenser",
   "/settings/conversation-limits": "conversation-limits",
   "/settings/runtime": "runtime",

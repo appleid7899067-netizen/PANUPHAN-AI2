@@ -100,7 +100,20 @@ export async function uploadFilesToConversation(
     const conversation = await new ConversationClient(
       getAgentServerClientOptions({ conversationId, ...cloudRuntime }),
     ).getConversation(conversationId);
-    assertActiveEnvironment(environment);
+    try {
+      assertActiveEnvironment(environment);
+    } catch (error) {
+      // The org/backend switched while the runtime lookup was in flight:
+      // report every file as skipped (same shape as a per-file upload
+      // failure) instead of throwing mid-send.
+      return {
+        uploaded_files: [],
+        skipped_files: files.map((file) => ({
+          name: file.name,
+          reason: error instanceof Error ? error.message : "Upload failed",
+        })),
+      };
+    }
     const workspace = conversation.workspace;
     if (
       !workspace ||
@@ -117,6 +130,12 @@ export async function uploadFilesToConversation(
       workingDir: workspace.working_dir,
       conversationUrl: cloudRuntime.conversationUrl,
       sessionApiKey: cloudRuntime.sessionApiKey,
+      // Cloud sandboxes report a relative working dir (`workspace/project`)
+      // but their workspace root is at the filesystem root, while the
+      // sandbox home (`/root`) is outside it. Home-anchoring would upload
+      // successfully yet make every later file read fail with "Path is
+      // outside the conversation workspace."
+      anchorRelativeAtRoot: true,
     });
   }
 
@@ -140,8 +159,15 @@ async function uploadFilesToRuntime(options: {
   workingDir: string;
   conversationUrl: string | null;
   sessionApiKey: string | null;
+  anchorRelativeAtRoot?: boolean;
 }): Promise<FileUploadSuccessResponse> {
-  const { files, workingDir, conversationUrl, sessionApiKey } = options;
+  const {
+    files,
+    workingDir,
+    conversationUrl,
+    sessionApiKey,
+    anchorRelativeAtRoot,
+  } = options;
   const environment = getActiveBackend();
   const workspace = new RemoteWorkspace(
     getAgentServerClientOptions({
@@ -157,16 +183,22 @@ async function uploadFilesToRuntime(options: {
       error instanceof Error ? error.message : "Upload failed";
     const attemptUpload = async () => {
       const safeName = getSafeUploadFileName(file.name);
-      // @spec WUP-001 — Build an absolute upload path that's anchored against
-      // the agent-server's home dir (when `workingDir` is relative) instead
-      // of the filesystem root. Without this, default conversations whose
-      // working_dir is `workspace/project/<hex>` (relative) land at
-      // `/workspace/project/<hex>/...` on the agent-server, which on macOS
-      // and fresh containers is a read-only mount.
-      const uploadPath = await buildWorkspaceUploadPath(file.name, workingDir, {
-        conversationUrl,
-        sessionApiKey,
-      });
+      // @spec WUP-001 — Build an absolute upload path anchored against the
+      // agent-server's home dir (when `workingDir` is relative) instead of
+      // the filesystem root, so default local conversations land somewhere
+      // writable. Cloud uploads pass `anchorRelativeAtRoot` instead: their
+      // workspace root is `/workspace/project`, and a home-anchored path
+      // (`/root/workspace/project/...`) is outside the containment the
+      // download endpoint enforces, so the file could never be read back.
+      const uploadPath = await buildWorkspaceUploadPath(
+        file.name,
+        workingDir,
+        {
+          conversationUrl,
+          sessionApiKey,
+        },
+        { anchorRelativeAtRoot },
+      );
       assertActiveEnvironment(environment);
       await workspace.fileUpload(file, uploadPath);
       return safeName;

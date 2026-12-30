@@ -127,9 +127,13 @@ describe("uploadFilesToConversation", () => {
         workspace: { working_dir: "workspace/project" },
       },
     ]);
-    getHomeMock.mockImplementation(async () => {
+    // The org switch lands while the runtime conversation (and thus the
+    // upload working dir) is being resolved — before any bytes upload.
+    // (Cloud path resolution no longer round-trips home, so the switch is
+    // staged on the runtime lookup instead.)
+    getConversationMock.mockImplementation(async () => {
       setActiveSelection({ backendId: cloudBackend.id, orgId: "other" });
-      return { home: "/home/test" };
+      return { workspace: { working_dir: "workspace/project" } };
     });
     const result = await uploadFilesToConversation("conv-1", [
       makeFile("notes.txt"),
@@ -252,6 +256,35 @@ describe("uploadFilesToConversation", () => {
       expect.objectContaining({ name: "notes.txt" }),
       "/workspace/project/actual/notes.txt",
     );
+  });
+
+  it("anchors a relative cloud working dir at the filesystem root, not the sandbox home", async () => {
+    getConversationMock.mockResolvedValue({
+      workspace: { working_dir: "workspace/project/actual" },
+    });
+    setRegisteredBackends([cloudBackend]);
+    setActiveSelection({ backendId: cloudBackend.id });
+    batchGetCloudConversations.mockResolvedValue([
+      {
+        id: "conv-1",
+        conversation_url:
+          "https://runtime.example.test/api/conversations/conv-1",
+        session_api_key: "fixture",
+        workspace: { working_dir: "workspace/project/actual" },
+      },
+    ]);
+
+    await uploadFilesToConversation("conv-1", [makeFile("photo.png")]);
+
+    // `/workspace/project/...` is inside the containment the runtime's
+    // download endpoint enforces; a home-anchored `/Users/test/...` upload
+    // could be written but never read back ("outside the conversation
+    // workspace").
+    expect(fileUploadMock).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "photo.png" }),
+      "/workspace/project/actual/photo.png",
+    );
+    expect(getHomeMock).not.toHaveBeenCalled();
   });
 
   it("uploads using only the basename of user-provided file names", async () => {

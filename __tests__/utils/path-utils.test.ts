@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getPathBasename,
   looksLikeWorkspaceFilePath,
+  reanchorAbsoluteWorkspacePath,
   stripWorkspacePrefix,
   toFilesTabPath,
 } from "#/utils/path-utils";
@@ -230,5 +231,43 @@ describe("is-markdown-file-path", () => {
       expect(isMarkdownFilePath("/workspace/app.ts")).toBe(false);
       expect(isMarkdownFilePath("")).toBe(false);
     });
+  });
+});
+
+describe("reanchorAbsoluteWorkspacePath", () => {
+  it("slices sandbox-home-anchored paths at the workspace root segment", () => {
+    expect(
+      reanchorAbsoluteWorkspacePath(
+        "/root/workspace/project/photo.jpg",
+        "/workspace/project",
+      ),
+    ).toBe("/workspace/project/photo.jpg");
+    expect(
+      reanchorAbsoluteWorkspacePath(
+        "/root/workspace/project/actual/photo.jpg",
+        "/workspace/project/actual",
+      ),
+    ).toBe("/workspace/project/actual/photo.jpg");
+  });
+
+  it("falls back to the default workspace segment when the root differs", () => {
+    expect(
+      reanchorAbsoluteWorkspacePath(
+        "/root/workspace/project/photo.jpg",
+        "/workspace/project/repo",
+      ),
+    ).toBe("/workspace/project/photo.jpg");
+  });
+
+  it("leaves in-workspace and unrelated absolute paths unchanged", () => {
+    expect(
+      reanchorAbsoluteWorkspacePath(
+        "/workspace/project/photo.jpg",
+        "/workspace/project",
+      ),
+    ).toBe("/workspace/project/photo.jpg");
+    expect(
+      reanchorAbsoluteWorkspacePath("/tmp/report.md", "/workspace/project"),
+    ).toBe("/tmp/report.md");
   });
 });

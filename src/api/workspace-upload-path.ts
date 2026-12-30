@@ -5,7 +5,10 @@ import {
   type AgentServerClientOverrides,
   getAgentServerClientOptions,
 } from "#/api/agent-server-client-options";
-import { resolveAbsoluteAgentServerPath } from "#/api/agent-server-home";
+import {
+  resolveAbsoluteAgentServerPath,
+  type ResolveAbsolutePathOptions,
+} from "#/api/agent-server-home";
 import { getStoredConversationMetadata } from "#/api/conversation-metadata-store";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 
@@ -31,8 +34,9 @@ export function getSafeUploadFileName(fileName: string): string {
 export async function resolveAbsoluteWorkspacePath(
   workingDir: string,
   overrides: AgentServerClientOverrides = {},
+  options: ResolveAbsolutePathOptions = {},
 ): Promise<string> {
-  return resolveAbsoluteAgentServerPath(workingDir, overrides);
+  return resolveAbsoluteAgentServerPath(workingDir, overrides, options);
 }
 
 /**
@@ -43,9 +47,14 @@ export async function buildWorkspaceUploadPath(
   fileName: string,
   workingDir: string,
   overrides: AgentServerClientOverrides = {},
+  options: ResolveAbsolutePathOptions = {},
 ): Promise<string> {
   const safeName = getSafeUploadFileName(fileName);
-  const absoluteDir = await resolveAbsoluteWorkspacePath(workingDir, overrides);
+  const absoluteDir = await resolveAbsoluteWorkspacePath(
+    workingDir,
+    overrides,
+    options,
+  );
   return `${absoluteDir.replace(/[/\\]+$/, "")}/${safeName}`;
 }
 
@@ -112,4 +121,5 @@ export async function resolveConversationUploadWorkingDir(
 // Re-export so callers can construct overrides matching what
 // {@link buildWorkspaceUploadPath} expects without importing two modules.
 export type { AgentServerClientOverrides };
+export type { ResolveAbsolutePathOptions };
 export { getAgentServerClientOptions };

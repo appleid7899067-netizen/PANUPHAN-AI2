@@ -103,6 +103,36 @@ export const looksLikeWorkspaceFilePath = (text: string): boolean => {
   return WORKSPACE_FILE_EXTENSION.test(lastSegment);
 };
 
+export const reanchorAbsoluteWorkspacePath = (
+  absolutePath: string,
+  workspaceRoot: string,
+): string => {
+  const normalizedPath = absolutePath.replace(/\\/g, "/");
+  const normalizedRoot = normalizeWorkspaceRoot(workspaceRoot);
+  if (!normalizedRoot) return normalizedPath;
+
+  if (
+    normalizedPath === normalizedRoot ||
+    normalizedPath.startsWith(`${normalizedRoot}/`)
+  ) {
+    return normalizedPath;
+  }
+
+  const rootSegment = `${normalizedRoot}/`;
+  const rootIndex = normalizedPath.indexOf(rootSegment);
+  if (rootIndex > 0) {
+    return normalizedPath.slice(rootIndex);
+  }
+
+  const defaultSegment = `/${DEFAULT_WORKING_DIR.replace(/\\/g, "/")}/`;
+  const defaultIndex = normalizedPath.indexOf(defaultSegment);
+  if (defaultIndex > 0) {
+    return normalizedPath.slice(defaultIndex);
+  }
+
+  return normalizedPath;
+};
+
 /**
  * Returns the basename (top-level folder/file name) from a path string,
  * tolerating POSIX and Windows separators and trailing slashes.

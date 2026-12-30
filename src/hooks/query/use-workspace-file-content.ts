@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { readCloudConversationFile } from "#/api/cloud/conversation-service.api";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
 import { getGitPath } from "#/utils/get-git-path";
+import { reanchorAbsoluteWorkspacePath } from "#/utils/path-utils";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useRuntimeIsReady } from "#/hooks/use-runtime-is-ready";
 import {
@@ -173,11 +174,16 @@ export function useWorkspaceFileContent(relativePath: string | null) {
   // A path that is still absolute here lives outside every known workspace
   // root (`toFilesTabPath` strips the root otherwise), e.g. a report the
   // agent wrote to `/tmp`. Send it as-is: prefixing the workspace root would
-  // ask for `{root}//tmp/...`, which the runtime 404s into "".
+  // ask for `{root}//tmp/...`, which the runtime 404s into "". The exception
+  // is a cloud path anchored under the sandbox home by an older upload
+  // (`/root/workspace/project/x.jpg`): re-anchor it onto the workspace root
+  // segment or the runtime rejects it as outside the workspace.
   let absoluteFilePath: string | null = null;
   if (relativePath) {
     absoluteFilePath = relativePath.startsWith("/")
-      ? relativePath
+      ? isCloud
+        ? reanchorAbsoluteWorkspacePath(relativePath, workspaceRoot)
+        : relativePath
       : `${workspaceRoot}/${relativePath}`;
   }
 

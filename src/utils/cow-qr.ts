@@ -32,7 +32,6 @@ type BarcodeDetectorCtor = new (options?: {
 }) => BarcodeDetectorLike;
 
 declare global {
-  // eslint-disable-next-line no-var
   var BarcodeDetector: BarcodeDetectorCtor | undefined;
 }
 
@@ -206,8 +205,9 @@ export async function startQrCamera(
     },
     audio: false,
   });
-  video.srcObject = stream;
-  await video.play();
+  const videoElement = video;
+  videoElement.srcObject = stream;
+  await videoElement.play();
   return stream;
 }
 
@@ -216,5 +216,6 @@ export function stopQrCamera(
   stream: MediaStream | null,
 ): void {
   stream?.getTracks().forEach((track) => track.stop());
-  if (video) video.srcObject = null;
+  const videoElement = video;
+  if (videoElement) videoElement.srcObject = null;
 }

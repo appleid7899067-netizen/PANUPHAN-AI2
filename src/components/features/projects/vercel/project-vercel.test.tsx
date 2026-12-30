@@ -8,7 +8,10 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nKey } from "#/i18n/declaration";
-import type { VercelAccount, VercelDeployment } from "#/api/vercel-service/vercel-service.api";
+import type {
+  VercelAccount,
+  VercelDeployment,
+} from "#/api/vercel-service/vercel-service.api";
 import type { ProjectVercelLink } from "#/utils/vercel-project-link";
 import { ProjectVercel } from "./project-vercel";
 
@@ -30,7 +33,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("#/hooks/query/use-vercel", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("#/hooks/query/use-vercel")>();
+  const actual =
+    await importOriginal<typeof import("#/hooks/query/use-vercel")>();
   return {
     ...actual,
     useVercelAccount: mocks.useVercelAccount,
@@ -55,7 +59,9 @@ vi.mock("#/api/projects-service/projects-service.api", () => ({
 
 vi.mock("#/api/vercel-service/vercel-service.api", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("#/api/vercel-service/vercel-service.api")>();
+    await importOriginal<
+      typeof import("#/api/vercel-service/vercel-service.api")
+    >();
   return {
     ...actual,
     default: {
@@ -79,7 +85,9 @@ vi.mock("#/api/vercel-service/vercel-service.api", async (importOriginal) => {
 
 vi.mock("#/api/vercel-service/vercel-publish.api", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("#/api/vercel-service/vercel-publish.api")>();
+    await importOriginal<
+      typeof import("#/api/vercel-service/vercel-publish.api")
+    >();
   return {
     ...actual,
     publishProjectToVercel: mocks.publishProjectToVercel,
@@ -165,9 +173,8 @@ describe("ProjectVercel", () => {
   });
 
   it("does not save a token Vercel rejects", async () => {
-    const { VercelApiError } = await import(
-      "#/api/vercel-service/vercel-service.api"
-    );
+    const { VercelApiError } =
+      await import("#/api/vercel-service/vercel-service.api");
     mocks.getAccount.mockRejectedValue(
       new VercelApiError("Not authorized", 403, { invalidToken: true }),
     );
@@ -196,11 +203,7 @@ describe("ProjectVercel", () => {
     fireEvent.click(screen.getByTestId("vercel-link"));
 
     await waitFor(() => expect(mocks.writeMemory).toHaveBeenCalled());
-    expect(mocks.createProject).toHaveBeenCalledWith(
-      "tok",
-      "demo-site",
-      null,
-    );
+    expect(mocks.createProject).toHaveBeenCalledWith("tok", "demo-site", null);
     const [projectId, name, content] = mocks.writeMemory.mock.calls[0];
     expect(projectId).toBe("p1");
     expect(name).toBe("vercel.md");

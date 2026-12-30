@@ -35,7 +35,9 @@ describe("project Vercel link", () => {
 
   it("answers null for a broken block", () => {
     expect(parseProjectVercelLink("```json\n{not json}\n```")).toBeNull();
-    expect(parseProjectVercelLink('```json\n{"projectId":"prj"}\n```')).toBeNull();
+    expect(
+      parseProjectVercelLink('```json\n{"projectId":"prj"}\n```'),
+    ).toBeNull();
   });
 
   it("turns a project name into a Vercel project name", () => {

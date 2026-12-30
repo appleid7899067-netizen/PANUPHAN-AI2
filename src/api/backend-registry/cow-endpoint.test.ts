@@ -58,21 +58,23 @@ describe("parseCowConnectionPayload — QR deep link", () => {
   });
 
   it("defaults the port when the QR omits it", () => {
-    expect(hostOf(parseCowConnectionPayload("cowagent://connect?host=cow.local"))).toBe(
-      `http://cow.local:${COW_DEFAULT_PORT}`,
-    );
+    expect(
+      hostOf(parseCowConnectionPayload("cowagent://connect?host=cow.local")),
+    ).toBe(`http://cow.local:${COW_DEFAULT_PORT}`);
   });
 
   it("accepts the alternate schemes a host may print, case-insensitively", () => {
     for (const scheme of ["cow://", "panucow://", "COWAGENT://"]) {
-      expect(parseCowConnectionPayload(`${scheme}connect?host=10.0.0.7`).ok).toBe(true);
+      expect(
+        parseCowConnectionPayload(`${scheme}connect?host=10.0.0.7`).ok,
+      ).toBe(true);
     }
   });
 
   it("keeps the authority when it is put in the path instead of the query", () => {
-    expect(hostOf(parseCowConnectionPayload("cowagent://192.168.1.9:8000"))).toBe(
-      "http://192.168.1.9:8000",
-    );
+    expect(
+      hostOf(parseCowConnectionPayload("cowagent://192.168.1.9:8000")),
+    ).toBe("http://192.168.1.9:8000");
   });
 
   it("refuses a foreign scheme instead of guessing", () => {
@@ -141,17 +143,21 @@ describe("parseCowConnectionPayload — typed address", () => {
   });
 
   it("keeps a user-typed port", () => {
-    expect(hostOf(parseCowConnectionPayload("10.0.0.5:9000"))).toBe("http://10.0.0.5:9000");
-  });
-
-  it("takes the path off a pasted URL", () => {
-    expect(hostOf(parseCowConnectionPayload("http://cow.local:8000/api/settings"))).toBe(
-      "http://cow.local:8000",
+    expect(hostOf(parseCowConnectionPayload("10.0.0.5:9000"))).toBe(
+      "http://10.0.0.5:9000",
     );
   });
 
+  it("takes the path off a pasted URL", () => {
+    expect(
+      hostOf(parseCowConnectionPayload("http://cow.local:8000/api/settings")),
+    ).toBe("http://cow.local:8000");
+  });
+
   it("wraps an IPv6 literal back into brackets", () => {
-    expect(hostOf(parseCowConnectionPayload("[::1]:8000"))).toBe("http://[::1]:8000");
+    expect(hostOf(parseCowConnectionPayload("[::1]:8000"))).toBe(
+      "http://[::1]:8000",
+    );
     expect(hostOf(parseCowConnectionPayload("http://[fd00::12]:8000"))).toBe(
       "http://[fd00::12]:8000",
     );
@@ -189,13 +195,18 @@ describe("parseCowConnectionPayload — typed address", () => {
   });
 
   it("fails on empty input", () => {
-    expect(parseCowConnectionPayload("   ")).toEqual({ ok: false, error: { code: "empty" } });
+    expect(parseCowConnectionPayload("   ")).toEqual({
+      ok: false,
+      error: { code: "empty" },
+    });
   });
 });
 
 describe("cowBackendFromPayload", () => {
   it("registers a Cow endpoint as a self-hosted (local-kind) backend", () => {
-    const parsed = parseCowConnectionPayload("cowagent://connect?host=192.168.1.20&key=k");
+    const parsed = parseCowConnectionPayload(
+      "cowagent://connect?host=192.168.1.20&key=k",
+    );
     if (!parsed.ok) throw new Error("expected a successful parse");
     expect(cowBackendFromPayload(parsed)).toEqual({
       name: COW_BACKEND_NAME,
@@ -206,7 +217,9 @@ describe("cowBackendFromPayload", () => {
   });
 
   it("falls back to the default label when the payload name is blank", () => {
-    const parsed = parseCowConnectionPayload("cowagent://connect?host=10.0.0.9&name=%20%20");
+    const parsed = parseCowConnectionPayload(
+      "cowagent://connect?host=10.0.0.9&name=%20%20",
+    );
     if (!parsed.ok) throw new Error("expected a successful parse");
     expect(cowBackendFromPayload(parsed).name).toBe(COW_BACKEND_NAME);
   });

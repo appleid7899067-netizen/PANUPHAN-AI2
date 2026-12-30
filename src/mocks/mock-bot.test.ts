@@ -16,7 +16,7 @@ const CONVERSATION_ID = "conv-1";
 
 function streamedText(): string {
   for (const event of useEventStore.getState().uiEvents) {
-    if (event.id.startsWith("mock-bot-")) {
+    if (event.id?.startsWith("mock-bot-")) {
       // A live slot carries accumulated text in `content`; the durable
       // MessageEvent that retires it carries `llm_message.content` instead.
       const slot = event as unknown as { content?: string | null };
@@ -121,9 +121,9 @@ describe("handleMockUserMessage", () => {
       useOptimisticUserMessageStore.getState().pendingMessages,
     ).toHaveLength(0);
     const afterSend = useEventStore.getState().uiEvents;
-    expect(afterSend.some((e) => e.id.startsWith("mock-user-"))).toBe(true);
+    expect(afterSend.some((e) => e.id?.startsWith("mock-user-"))).toBe(true);
     // Streaming slot opened with the bot's item id.
-    expect(afterSend.some((e) => e.id.startsWith("mock-bot-"))).toBe(true);
+    expect(afterSend.some((e) => e.id?.startsWith("mock-bot-"))).toBe(true);
     expect(streamedText()).toBe("");
 
     // Partial stream mid-flight.
@@ -136,7 +136,7 @@ describe("handleMockUserMessage", () => {
     expect(finalText).toContain("ping");
     const durable = useEventStore
       .getState()
-      .events.find((e) => e.id.startsWith("mock-bot-"));
+      .events.find((e) => e.id?.startsWith("mock-bot-"));
     expect(durable).toBeDefined();
 
     // Both events persisted for reload restore.
@@ -165,13 +165,15 @@ describe("handleMockUserMessage", () => {
     useEventStore.getState().clearEventsForConversation("other");
     vi.runAllTimers();
     expect(
-      useEventStore.getState().events.some((e) => e.id.startsWith("mock-")),
+      useEventStore.getState().events.some((e) => e.id?.startsWith("mock-")),
     ).toBe(false);
     // …but the events were persisted, so returning restores them.
     useEventStore.getState().clearEventsForConversation(CONVERSATION_ID);
     restoreMockBotEvents(CONVERSATION_ID);
     expect(
-      useEventStore.getState().events.some((e) => e.id.startsWith("mock-bot-")),
+      useEventStore
+        .getState()
+        .events.some((e) => e.id?.startsWith("mock-bot-")),
     ).toBe(true);
   });
 });

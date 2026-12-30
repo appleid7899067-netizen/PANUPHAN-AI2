@@ -148,7 +148,7 @@ function buildMessageEvent(
     timestamp: new Date().toISOString(),
     source: role === "user" ? "user" : "agent",
     llm_message: {
-      role,
+      role: role === "user" ? "user" : "assistant",
       content: content as MessageEvent["llm_message"]["content"],
     },
     activated_skills: [],

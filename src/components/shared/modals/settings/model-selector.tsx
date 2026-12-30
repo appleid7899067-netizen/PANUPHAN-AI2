@@ -58,7 +58,7 @@ const CUSTOM_MODEL_ITEM_ID = "__custom__";
 const EMPTY_RESULTS_ITEM_ID = "__empty__";
 
 const stopWheelPropagation: React.WheelEventHandler<HTMLElement> = (event) => {
-  event.stopWheelPropagation();
+  event.stopPropagation();
 };
 
 interface ModelSelectorProps {
@@ -367,6 +367,11 @@ export function ModelSelector({
         verifiedProviders.length + unverifiedProviders.length > 0
       : !hasVisibleModels && !isLoadingModels && providerModels.length > 0;
 
+  // HeroUI's ComboBox types omit isOpen even though the runtime forwards
+  // it to the underlying primitive; spread it from a typed variable so the
+  // controlled open state still typechecks.
+  const controlledOpenProps: { isOpen?: boolean } = { isOpen };
+
   return (
     <div
       className={cn("flex w-full min-w-0 flex-col gap-2.5", wrapperClassName)}
@@ -381,7 +386,7 @@ export function ModelSelector({
             allowsEmptyCollection
             isRequired
             aria-label={t(I18nKey.LLM$MODEL)}
-            isOpen={isOpen}
+            {...controlledOpenProps}
             onOpenChange={handleOpenChange}
             inputValue={query}
             onInputChange={(value) => {

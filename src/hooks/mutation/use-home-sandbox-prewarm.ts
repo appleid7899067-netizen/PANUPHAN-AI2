@@ -108,7 +108,7 @@ export function useHomeSandboxPrewarm(options: HomeSandboxPrewarmOptions) {
     clearTimer();
     const started = startedRef.current;
     startedRef.current = null;
-    return signature && started && started.signature === signature
+    return signature && started?.signature === signature
       ? started.promise
       : null;
   };

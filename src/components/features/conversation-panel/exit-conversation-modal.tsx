@@ -31,7 +31,7 @@ export function ExitConversationModal({
           <ModalButton
             text={t(I18nKey.ACTION$CONFIRM)}
             onClick={onConfirm}
-            className="bg-[#C63143]"
+            className="bg-danger"
           />
         </div>
       </ModalBody>

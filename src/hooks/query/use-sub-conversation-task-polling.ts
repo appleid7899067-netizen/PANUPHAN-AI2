@@ -1,11 +1,15 @@
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
+import { getStartupPollIntervalMs } from "./startup-poll-interval";
 
 /**
  * Hook that polls V1 sub-conversation start tasks.
  *
  * This hook:
- * - Polls the V1 start task API every 3 seconds until status is READY or ERROR
+ * - Polls the V1 start task API on the shared startup tiers
+ *   (500ms → 1000ms → 3000ms by age, see startup-poll-interval.ts)
+ *   until status is READY or ERROR
  * - Exposes task status and details for UI components to show loading states and errors
  *
  * Note: This hook does NOT invalidate the parent conversation cache. The component
@@ -24,6 +28,10 @@ export const useSubConversationTaskPolling = (
   parentConversationId: string | null,
 ) => {
   // Poll the task if we have both taskId and parentConversationId
+  const startedAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    startedAtRef.current = null;
+  }, [taskId]);
   const taskQuery = useQuery({
     queryKey: ["sub-conversation-task", taskId],
     queryFn: async () => {
@@ -40,8 +48,9 @@ export const useSubConversationTaskPolling = (
         return false;
       }
 
-      // Poll every 3 seconds while task is in progress
-      return 3000;
+      // Shared startup tiers while the task is in progress
+      startedAtRef.current ??= Date.now();
+      return getStartupPollIntervalMs(Date.now() - startedAtRef.current);
     },
     retry: false,
   });

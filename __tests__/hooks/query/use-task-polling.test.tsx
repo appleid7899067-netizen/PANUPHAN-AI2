@@ -422,6 +422,31 @@ describe("useTaskPolling", () => {
     );
   });
 
+  it("polls every second through the cold-start window after the fast window", async () => {
+    vi.useFakeTimers();
+    vi.mocked(AgentServerConversationService.getStartTask).mockResolvedValue({
+      ...readyTask,
+      status: "WORKING",
+      app_conversation_id: null,
+    });
+    renderHook(() => useTaskPolling(), {
+      wrapper: createWrapper(),
+    });
+    // Burn the 10s fast window (500ms cadence), then the cadence must be
+    // 1s — not the old flat 3s — while the start is still young.
+    await act(() => vi.advanceTimersByTimeAsync(10000));
+    const calls = vi.mocked(AgentServerConversationService.getStartTask).mock
+      .calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(AgentServerConversationService.getStartTask).toHaveBeenCalledTimes(
+      calls + 1,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(AgentServerConversationService.getStartTask).toHaveBeenCalledTimes(
+      calls + 2,
+    );
+  });
+
   it("backs off long starts and releases the polling timer on unmount", async () => {
     vi.useFakeTimers();
     vi.mocked(AgentServerConversationService.getStartTask).mockResolvedValue({
@@ -432,7 +457,8 @@ describe("useTaskPolling", () => {
     const { unmount } = renderHook(() => useTaskPolling(), {
       wrapper: createWrapper(),
     });
-    await act(() => vi.advanceTimersByTimeAsync(31000));
+    // Past the 60s startup window the cadence backs off to 3s.
+    await act(() => vi.advanceTimersByTimeAsync(61000));
     const calls = vi.mocked(AgentServerConversationService.getStartTask).mock
       .calls.length;
     await act(() => vi.advanceTimersByTimeAsync(3000));

@@ -146,6 +146,22 @@ export const useCreateConversation = ({
 
       // The active AgentProfile is the default launch profile for new
       // conversations (#3727), on both local and cloud.
+      // Start the installed-plugins read alongside the launch (local
+      // backends only — the path that snapshots plugins below): it does
+      // not depend on the new conversation, and the launch round-trip
+      // usually covers it, so opening the chat no longer waits on it.
+      const installedPluginsPromise =
+        backend.kind !== "cloud"
+          ? queryClient
+              .ensureQueryData({
+                // Same key `usePlugins` writes. Unscoped, this served the previous
+                // backend's list and attached plugins the target server lacks.
+                queryKey: [...PLUGINS_QUERY_KEYS.installed, backend.id, orgId],
+                queryFn: () => PluginsManagementService.listInstalledPlugins(),
+              })
+              .catch(() => [] as InstalledPluginInfo[])
+          : null;
+
       const conversation = await launchConversation(
         {
           queryClient,
@@ -217,17 +233,19 @@ export const useCreateConversation = ({
       const explicitPlugins = plugins?.map(toPluginCoordinates) ?? [];
       let attachedPlugins: PluginSpec[] = explicitPlugins;
       if (localConversationId) {
-        let installed: InstalledPluginInfo[] = [];
-        try {
-          installed = await queryClient.ensureQueryData({
-            // Same key `usePlugins` writes. Unscoped, this served the previous
-            // backend's list and attached plugins the target server lacks.
-            queryKey: [...PLUGINS_QUERY_KEYS.installed, backend.id, orgId],
-            queryFn: () => PluginsManagementService.listInstalledPlugins(),
-          });
-        } catch {
-          // Best-effort: never let plugin lookup block conversation creation.
-        }
+        // Best-effort: never let plugin lookup block conversation creation.
+        // The local promise was started before the launch (above) and has
+        // normally settled by now; cloud reads it here as before.
+        const installed: InstalledPluginInfo[] = installedPluginsPromise
+          ? await installedPluginsPromise
+          : await queryClient
+              .ensureQueryData({
+                // Same key `usePlugins` writes. Unscoped, this served the previous
+                // backend's list and attached plugins the target server lacks.
+                queryKey: [...PLUGINS_QUERY_KEYS.installed, backend.id, orgId],
+                queryFn: () => PluginsManagementService.listInstalledPlugins(),
+              })
+              .catch(() => [] as InstalledPluginInfo[]);
         const seen = new Set(explicitPlugins.map(pluginReferenceKey));
         const enabledInstalled = installed
           .filter((plugin) => plugin.enabled)

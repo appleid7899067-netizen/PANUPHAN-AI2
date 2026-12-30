@@ -39,11 +39,9 @@ import {
 } from "#/utils/pending-task-message-link";
 import { retryTransientRequest } from "#/utils/transient-error-retry";
 import { useBackendScopedPath } from "#/hooks/use-backend-scoped-path";
+import { getStartupPollIntervalMs } from "./startup-poll-interval";
 
 const pollingStartedAt = new WeakMap<object, number>();
-const FAST_POLL_INTERVAL_MS = 500;
-const FAST_POLL_WINDOW_MS = 10_000;
-const SLOW_POLL_INTERVAL_MS = 3000;
 
 const storeTaskPlugins = (
   task: AppConversationStartTask,
@@ -108,9 +106,7 @@ export const useTaskPolling = () => {
 
       const startedAt = pollingStartedAt.get(query) ?? Date.now();
       pollingStartedAt.set(query, startedAt);
-      return Date.now() - startedAt < FAST_POLL_WINDOW_MS
-        ? FAST_POLL_INTERVAL_MS
-        : SLOW_POLL_INTERVAL_MS;
+      return getStartupPollIntervalMs(Date.now() - startedAt);
     },
     retry: retryTransientRequest,
     meta: { disableToast: true },

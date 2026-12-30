@@ -116,18 +116,43 @@ export async function resolveConversationLaunch(
     };
   }
 
+  // The LLM-profile list and the profile detail are independent reads;
+  // fetch them concurrently so a cold cache costs one round-trip of
+  // latency before creation, not two back to back. The list is awaited
+  // rather than read from a render snapshot: a send fired before the
+  // home query resolves must still validate the profile's LLM ref.
+  const needsLlmList =
+    profile?.agent_kind === "openhands" && !!profile.llm_profile_ref;
+  const [llm, detail] = await Promise.all([
+    needsLlmList
+      ? queryClient
+          .ensureQueryData({
+            queryKey: [...LLM_PROFILES_QUERY_KEYS.all, backendId, orgId],
+            queryFn: ProfilesService.listProfiles,
+            retry: false,
+            meta: { disableToast: true },
+          })
+          .catch(() => null)
+      : Promise.resolve(null),
+    profile
+      ? queryClient
+          .fetchQuery({
+            queryKey: AGENT_PROFILES_QUERY_KEYS.detail(
+              backendId,
+              orgId,
+              profile.name,
+            ),
+            queryFn: () => AgentProfilesService.getProfile(profile.name),
+            ...AGENT_PROFILES_RETRY_OPTIONS,
+            meta: { disableToast: true },
+          })
+          // Router and tag are extras: the server still launches the profile.
+          .catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
   let llmProfileOverride: string | undefined;
-  if (profile?.agent_kind === "openhands" && profile.llm_profile_ref) {
-    // Await the list rather than a render snapshot: a send fired before the
-    // LLM-profile query loads must still validate the ref.
-    const llm = await queryClient
-      .ensureQueryData({
-        queryKey: [...LLM_PROFILES_QUERY_KEYS.all, backendId, orgId],
-        queryFn: ProfilesService.listProfiles,
-        retry: false,
-        meta: { disableToast: true },
-      })
-      .catch(() => null);
+  if (needsLlmList && profile) {
     const llmProfileExists =
       llm?.profiles.some((p) => p.name === profile.llm_profile_ref) ?? false;
     // A profile runs its own LLM, which the home pill shows; `default`'s is the
@@ -146,21 +171,6 @@ export async function resolveConversationLaunch(
     }
   }
 
-  const detail = profile
-    ? await queryClient
-        .fetchQuery({
-          queryKey: AGENT_PROFILES_QUERY_KEYS.detail(
-            backendId,
-            orgId,
-            profile.name,
-          ),
-          queryFn: () => AgentProfilesService.getProfile(profile.name),
-          ...AGENT_PROFILES_RETRY_OPTIONS,
-          meta: { disableToast: true },
-        })
-        // Router and tag are extras: the server still launches the profile.
-        .catch(() => null)
-    : null;
   const stored = detail?.profile;
 
   return {

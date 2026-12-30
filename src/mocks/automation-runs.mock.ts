@@ -101,21 +101,6 @@ export const MOCK_AUTOMATION_RUNS: Record<string, AutomationRun[]> = {
     makeRun("r1-09", AutomationRunStatus.COMPLETED, 10),
     makeRun("r1-10", AutomationRunStatus.COMPLETED, 11),
   ],
-  "a1000000-0000-0000-0000-000000000002": [
-    // Queued: no sandbox or conversation yet, and only the phase says so.
-    makeInFlightRun(
-      "r2-00",
-      AutomationRunStatus.PENDING,
-      2,
-      false,
-      "Preparing environment",
-    ),
-    makeRun("r2-01", AutomationRunStatus.COMPLETED, 0, 1),
-    makeRun("r2-02", AutomationRunStatus.COMPLETED, 1, 1),
-    makeRun("r2-03", AutomationRunStatus.COMPLETED, 2, 1),
-    makeRun("r2-04", AutomationRunStatus.FAILED, 3, 1),
-    makeRun("r2-05", AutomationRunStatus.COMPLETED, 4, 1),
-  ],
   "a1000000-0000-0000-0000-000000000003": [
     // Long free-form phase, clipped on the card, readable in the tooltip.
     makeInFlightRun(

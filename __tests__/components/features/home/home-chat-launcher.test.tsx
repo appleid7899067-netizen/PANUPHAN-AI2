@@ -1,5 +1,7 @@
 import { useConversationLaunchStore } from "#/stores/conversation-launch-store";
-import { render, screen, waitFor } from "@testing-library/react";
+import { usePendingTaskAttachmentsStore } from "#/stores/pending-task-attachments-store";
+import { HOME_PREWARM_DELAY_MS } from "#/hooks/mutation/use-home-sandbox-prewarm";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
@@ -1315,6 +1317,82 @@ describe("HomeChatLauncher", () => {
         Object.values(useConversationLaunchStore.getState().launches),
       ).toEqual([expect.objectContaining({ targetId: "task-start-task-1" })]),
     );
+  });
+
+  it("pre-warms the cloud sandbox while typing and reuses it on submit", async () => {
+    mockUseActiveBackend.mockReturnValue(cloudBackend);
+    usePendingTaskAttachmentsStore.setState({ byTaskId: {} });
+    const createSpy = vi
+      .spyOn(AgentServerConversationService, "createConversation")
+      .mockResolvedValue(
+        makeConversationResponse({
+          id: "start-task-1",
+          app_conversation_id: null,
+        }),
+      );
+
+    renderLauncher();
+    const user = userEvent.setup();
+
+    // Simulate typing in the real composer: an input event from the
+    // contenteditable editor bubbles to the launcher's onInput handler.
+    const stub = screen.getByTestId("stub-chat-submit");
+    const editor = document.createElement("div");
+    editor.setAttribute("contenteditable", "true");
+    editor.textContent = "hello world";
+    stub.parentElement?.appendChild(editor);
+    fireEvent.input(editor);
+
+    // The warm-up create starts before submit — with no initial message.
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1), {
+      timeout: HOME_PREWARM_DELAY_MS + 3000,
+    });
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ initialUserMsg: undefined }),
+    );
+
+    await user.click(stub);
+
+    // The submit reuses the warmed conversation instead of creating again…
+    await waitFor(() =>
+      expect(
+        Object.values(useConversationLaunchStore.getState().launches),
+      ).toEqual([expect.objectContaining({ targetId: "task-start-task-1" })]),
+    );
+    expect(createSpy).toHaveBeenCalledTimes(1);
+
+    // …and delivers the typed text through the pending-message path that
+    // flushes once the sandbox is READY.
+    expect(
+      usePendingTaskAttachmentsStore.getState().byTaskId["start-task-1"],
+    ).toEqual(expect.objectContaining({ content: "hello world" }));
+    expect(enqueueHomeTaskPendingMessage).toHaveBeenCalledWith({
+      conversationId: "task-start-task-1",
+      text: "hello world",
+      images: [],
+      imagesMarkedUploadAsFile: [],
+    });
+  });
+
+  it("does not pre-warm before any typing happens", async () => {
+    mockUseActiveBackend.mockReturnValue(cloudBackend);
+    const createSpy = vi
+      .spyOn(AgentServerConversationService, "createConversation")
+      .mockResolvedValue(
+        makeConversationResponse({
+          id: "start-task-1",
+          app_conversation_id: null,
+        }),
+      );
+
+    renderLauncher();
+
+    // Give a would-be timer every chance to fire; nothing was typed, so
+    // no warm-up create may start (the submit path creates as before).
+    await new Promise((resolve) =>
+      setTimeout(resolve, HOME_PREWARM_DELAY_MS + 100),
+    );
+    expect(createSpy).not.toHaveBeenCalled();
   });
 
   it("does not hand the prompt back to a composer when a step after a successful create fails", async () => {

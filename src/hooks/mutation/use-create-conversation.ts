@@ -74,7 +74,7 @@ export interface CreateConversationVariables {
 
 export const CREATE_CONVERSATION_MUTATION_KEY = ["create-conversation"];
 
-interface CreateConversationResponse {
+export interface CreateConversationResponse {
   conversation_id: string;
   session_api_key: string | null;
   url: string | null;
@@ -87,10 +87,17 @@ interface UseCreateConversationOptions {
    * mutation error toast doesn't repeat it.
    */
   disableToast?: boolean;
+  /**
+   * Override the mutation key. The home pre-warm runs creation on its own
+   * key so `useIsCreatingConversation` (keyed on the submit mutation) does
+   * not disable the composer while a sandbox warms up in the background.
+   */
+  mutationKey?: readonly string[];
 }
 
 export const useCreateConversation = ({
   disableToast = false,
+  mutationKey,
 }: UseCreateConversationOptions = {}) => {
   const queryClient = useQueryClient();
   const { trackConversationCreated } = useTracking();
@@ -113,7 +120,7 @@ export const useCreateConversation = ({
   const { data: metaProfiles } = useMetaProfiles();
 
   return useMutation({
-    mutationKey: CREATE_CONVERSATION_MUTATION_KEY,
+    mutationKey: mutationKey ?? CREATE_CONVERSATION_MUTATION_KEY,
     meta: { disableToast },
     mutationFn: async (
       variables: CreateConversationVariables,

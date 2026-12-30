@@ -1,12 +1,13 @@
 import { useConversationLaunchStore } from "#/stores/conversation-launch-store";
 import { useConversationWorkspace } from "#/hooks/query/use-conversation-workspace";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { ConversationStartupProgress } from "#/components/features/chat/conversation-startup-progress";
 import { CustomChatInput } from "#/components/features/chat/custom-chat-input";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
+import { useHomeSandboxPrewarm } from "#/hooks/mutation/use-home-sandbox-prewarm";
 import { useLocalWorkspaces } from "#/hooks/query/use-local-workspaces";
 import { useLlmProfiles } from "#/hooks/query/use-llm-profiles";
 import {
@@ -295,6 +296,146 @@ export function HomeChatLauncher() {
     displayErrorToast(t(I18nKey.HOME$GITLAB_RELAY_SELECTION_INVALID));
   };
 
+  const validHomeLlmProfile =
+    homeLlmProfile &&
+    llmProfiles?.profiles.some((profile) => profile.name === homeLlmProfile)
+      ? homeLlmProfile
+      : null;
+
+  // One builder for the submit and the pre-warm payloads, so a warm-up can
+  // never drift from what pressing send would create. Workspace/repo are
+  // optional — match the "Start from scratch" flow which creates a
+  // conversation with no working dir and no repo. Build the payload from
+  // whatever is selected.
+  const buildHomeCreateVariables = (args: {
+    query: string | undefined;
+    gitlabBroker?: GitLabBrokerSelection;
+  }): {
+    variables: Parameters<typeof createConversation>[0];
+    suppressRouterAtStart: boolean;
+  } => {
+    const suppressRouterAtStart = hasPendingHomeModelPick(backend.id, orgId);
+    let variables: Parameters<typeof createConversation>[0] = {
+      query: args.query,
+      automationSetup: isAutomateMode,
+      entryPoint: "home_chat_launcher",
+      ...(suppressRouterAtStart ? { suppressRouterAtStart: true } : {}),
+    };
+    // An isolated backend owns its workspace, so a host selection left over
+    // from a non-isolated session must not be forwarded: the server rejects it
+    // (`HOME$ISOLATED_WORKSPACE_NOTICE`) and the user sees an error toast for a
+    // selection they may not have noticed. Creation proceeds isolated instead;
+    // the launcher still offers an explicit "clear" affordance for the UI.
+    if (isLocal && pendingWorkspace && !isolated) {
+      variables = {
+        ...variables,
+        workingDir: pendingWorkspace.path,
+        workspaceMode: effectiveWorkspaceMode,
+      };
+    } else if (isLocal && effectiveWorkspaceMode === "docker_container") {
+      // No workspace: the container gets its own, so only the runtime is sent.
+      variables = { ...variables, workspaceMode: effectiveWorkspaceMode };
+    } else if (!isLocal && repositorySelection) {
+      variables = {
+        ...variables,
+        repository: {
+          name: repositorySelection.repository.full_name,
+          gitProvider: repositorySelection.repository.git_provider,
+          branch: repositorySelection.branch.name,
+          ...(repositorySelection.repository.git_provider_id != null
+            ? { gitProviderId: repositorySelection.repository.git_provider_id }
+            : {}),
+        },
+      };
+    }
+
+    // Explicitly-attached plugins are additive on top of any ambient set and
+    // are resolved from git at run time. Omitted entirely when none selected so
+    // nothing attaches unless the user picked it.
+    if (!isAutomateMode && selectedPlugins.length > 0) {
+      variables = { ...variables, plugins: selectedPlugins };
+    }
+
+    // Opt-in only: no relay field reaches the payload unless chosen.
+    if (args.gitlabBroker) {
+      variables = { ...variables, gitlabBroker: args.gitlabBroker };
+    }
+
+    if (validHomeLlmProfile) {
+      variables = { ...variables, llmProfile: validHomeLlmProfile };
+    }
+
+    return { variables, suppressRouterAtStart };
+  };
+
+  // The broker selection a warm-up may proceed with: the same checks the
+  // submit applies, minus the user-facing stop. When a relay choice exists
+  // but does not currently hold, there is no safe warm-up (the submit will
+  // stop and say so), so the signature below stays null.
+  const prewarmGitlabBroker: GitLabBrokerSelection | undefined =
+    activeGitLabRelayChoice &&
+    !activeGitLabRelayChoice.blocked &&
+    !gitLabRelay.isPending &&
+    relayRepository &&
+    isGitLabRelayUsable &&
+    gitLabRelay.gitProviderId === activeGitLabRelayChoice.gitProviderId
+      ? {
+          project: relayRepository.full_name,
+          access: activeGitLabRelayChoice.access,
+          gitProviderId: activeGitLabRelayChoice.gitProviderId,
+        }
+      : undefined;
+
+  // Every launch choice a warm-up bakes in. The submit consumes a warm-up
+  // only when its signature still matches this, so changing repo, plugins,
+  // model pick, or relay choice after typing abandons the warm-up instead
+  // of silently launching different choices than the ones on screen.
+  const computePrewarmSignature = (): string | null => {
+    if (isLocal || isAutomateMode) return null;
+    if (activeGitLabRelayChoice && !prewarmGitlabBroker) return null;
+    return JSON.stringify([
+      backend.id,
+      orgId ?? null,
+      repositorySelection
+        ? [
+            repositorySelection.provider,
+            repositorySelection.repository.full_name,
+            repositorySelection.branch.name,
+            repositorySelection.repository.git_provider_id ?? null,
+          ]
+        : null,
+      selectedPlugins,
+      validHomeLlmProfile,
+      prewarmGitlabBroker ?? null,
+      hasPendingHomeModelPick(backend.id, orgId),
+    ]);
+  };
+
+  // Sandbox pre-warm on its own mutation key: creation starts while the
+  // user is still typing, without the composer ever reading as "creating".
+  const { mutateAsync: prewarmConversation } = useCreateConversation({
+    disableToast: true,
+    mutationKey: ["create-conversation-prewarm"],
+  });
+  const prewarm = useHomeSandboxPrewarm({
+    enabled: !isLocal && !isAutomateMode && !llmBlocked && !activeLaunch,
+    signature: computePrewarmSignature(),
+    start: async () => {
+      const { variables } = buildHomeCreateVariables({
+        query: undefined,
+        gitlabBroker: prewarmGitlabBroker,
+      });
+      return prewarmConversation(variables);
+    },
+  });
+
+  const handleComposerInput = (event: FormEvent<HTMLDivElement>) => {
+    const editor = (event.target as HTMLElement).closest<HTMLElement>(
+      '[contenteditable="true"]',
+    );
+    prewarm.noteTextLength(editor?.textContent?.trim().length ?? 0);
+  };
+
   const handleSubmit = (message: string) => {
     const trimmed = message.trim();
     const hasAttachments = images.length > 0 || files.length > 0;
@@ -390,65 +531,13 @@ export function HomeChatLauncher() {
       files: [...files],
     };
 
-    // Workspace/repo are optional — match the "Start from scratch" flow which
-    // creates a conversation with no working dir and no repo. Build the
-    // payload from whatever is selected.
     // When attachments are present the first user message is sent afterward
     // via sendMessageWithAttachments / flushPendingTaskAttachments. Passing
     // query here would create a duplicate text-only initial_message.
-    const suppressRouterAtStart = hasPendingHomeModelPick(backend.id, orgId);
-    let variables: Parameters<typeof createConversation>[0] = {
+    const { variables, suppressRouterAtStart } = buildHomeCreateVariables({
       query: hasAttachments ? undefined : trimmed || undefined,
-      automationSetup: isAutomateMode,
-      entryPoint: "home_chat_launcher",
-      ...(suppressRouterAtStart ? { suppressRouterAtStart: true } : {}),
-    };
-    // An isolated backend owns its workspace, so a host selection left over
-    // from a non-isolated session must not be forwarded: the server rejects it
-    // (`HOME$ISOLATED_WORKSPACE_NOTICE`) and the user sees an error toast for a
-    // selection they may not have noticed. Creation proceeds isolated instead;
-    // the launcher still offers an explicit "clear" affordance for the UI.
-    if (isLocal && pendingWorkspace && !isolated) {
-      variables = {
-        ...variables,
-        workingDir: pendingWorkspace.path,
-        workspaceMode: effectiveWorkspaceMode,
-      };
-    } else if (isLocal && effectiveWorkspaceMode === "docker_container") {
-      // No workspace: the container gets its own, so only the runtime is sent.
-      variables = { ...variables, workspaceMode: effectiveWorkspaceMode };
-    } else if (!isLocal && repositorySelection) {
-      variables = {
-        ...variables,
-        repository: {
-          name: repositorySelection.repository.full_name,
-          gitProvider: repositorySelection.repository.git_provider,
-          branch: repositorySelection.branch.name,
-          ...(repositorySelection.repository.git_provider_id != null
-            ? { gitProviderId: repositorySelection.repository.git_provider_id }
-            : {}),
-        },
-      };
-    }
-
-    // Explicitly-attached plugins are additive on top of any ambient set and
-    // are resolved from git at run time. Omitted entirely when none selected so
-    // nothing attaches unless the user picked it.
-    if (!isAutomateMode && selectedPlugins.length > 0) {
-      variables = { ...variables, plugins: selectedPlugins };
-    }
-
-    // Opt-in only: no relay field reaches the payload unless chosen.
-    if (gitlabBroker) {
-      variables = { ...variables, gitlabBroker };
-    }
-
-    if (
-      homeLlmProfile &&
-      llmProfiles?.profiles.some((profile) => profile.name === homeLlmProfile)
-    ) {
-      variables = { ...variables, llmProfile: homeLlmProfile };
-    }
+      gitlabBroker,
+    });
 
     const openAutomationSetupMode = (conversationId: string) => {
       if (!isAutomateMode) return;
@@ -487,7 +576,15 @@ export function HomeChatLauncher() {
       let isCreated = false;
       let createdTarget: string | null = null;
       try {
-        const data = await createConversation(variables);
+        // A sandbox warmed while the user typed already carries the created
+        // conversation/task; reuse it, falling back to a fresh create when
+        // the warm-up failed or the launch choices changed since.
+        const prewarmedPromise = prewarm.consume(computePrewarmSignature());
+        const prewarmedData = prewarmedPromise
+          ? await prewarmedPromise.catch(() => null)
+          : null;
+        const usedPrewarm = prewarmedData !== null;
+        const data = prewarmedData ?? (await createConversation(variables));
         isCreated = true;
         if (suppressRouterAtStart) {
           clearPendingHomeModelPick(backend.id, orgId);
@@ -565,7 +662,36 @@ export function HomeChatLauncher() {
           }
         }
 
-        if (isTaskConversation && trimmed) {
+        if (usedPrewarm && trimmed && !hasAttachments) {
+          // The warm-up created the conversation without an initial
+          // message, so the typed text rides the pending delivery: shown
+          // immediately, sent to the runtime once READY (the same path an
+          // attachment message takes).
+          const prewarmTaskId =
+            data.task_id ??
+            (isTaskConversation
+              ? targetConversationId.slice("task-".length)
+              : null);
+          if (!prewarmTaskId) {
+            throw new Error(
+              t(I18nKey.CONVERSATION$ERROR_STARTING_CONVERSATION),
+            );
+          }
+          setPendingTaskAttachments(prewarmTaskId, {
+            backendId: backend.id,
+            orgId: orgId ?? null,
+            content: trimmed,
+            images: [],
+            files: [],
+            imagesMarkedUploadAsFile: [],
+          });
+          await enqueueHomeTaskPendingMessage({
+            conversationId: targetConversationId,
+            text: trimmed,
+            images: [],
+            imagesMarkedUploadAsFile: [],
+          });
+        } else if (isTaskConversation && trimmed) {
           await enqueueHomeTaskPendingMessage({
             conversationId: targetConversationId,
             text: trimmed,
@@ -735,7 +861,7 @@ export function HomeChatLauncher() {
           />
         </div>
 
-        <div className="w-full">
+        <div className="w-full" onInput={handleComposerInput}>
           <CustomChatInput
             onSubmit={handleSubmitWithModelGuard}
             onFilesPaste={handleUpload}

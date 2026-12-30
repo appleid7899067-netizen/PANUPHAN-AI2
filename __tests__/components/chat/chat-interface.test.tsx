@@ -920,6 +920,43 @@ describe("ChatInterface - Pending message queue", () => {
     expect(screen.getByTestId("chat-message-retry")).toBeInTheDocument();
   });
 
+  it("retries with the image uploaded as a file when the embedded send fails", async () => {
+    const file = new File(["x"], "photo.png", { type: "image/png" });
+    useConversationStore.getState().clearAllFiles();
+    useConversationStore.getState().addImages([file]);
+    const upload = vi.fn().mockResolvedValue({
+      skipped_files: [],
+      uploaded_files: ["photo.png"],
+    });
+    vi.mocked(useUnifiedUploadFiles).mockReturnValue({
+      mutateAsync: upload,
+      isLoading: false,
+    } as never);
+    mockSend
+      .mockRejectedValueOnce(new Error("Request failed with status code 413"))
+      .mockResolvedValue({ queued: false });
+
+    renderInterface();
+    submitMessage("look at this");
+
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(2));
+    expect(upload).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: expect.any(String),
+        files: [file],
+      }),
+    );
+    const retryArgs = mockSend.mock.calls[1][0].args;
+    expect(retryArgs.image_urls).toEqual([]);
+    expect(retryArgs.file_urls).toEqual(["photo.png"]);
+    expect(retryArgs.content).toContain("photo.png");
+    const pending = useOptimisticUserMessageStore.getState().pendingMessages;
+    expect(pending).toHaveLength(1);
+    expect(pending[0].status).toBe("sending");
+    expect(pending[0].content).toContain("photo.png");
+    useConversationStore.getState().clearAllFiles();
+  });
+
   it("queues multiple submitted messages, each with its own pending entry", async () => {
     mockSend.mockResolvedValue({ queued: false });
 

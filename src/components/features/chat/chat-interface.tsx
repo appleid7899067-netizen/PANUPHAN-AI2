@@ -151,6 +151,9 @@ export function ChatInterface({
   const markPendingMessageError = useOptimisticUserMessageStore(
     (state) => state.markPendingMessageError,
   );
+  const removePendingMessage = useOptimisticUserMessageStore(
+    (state) => state.removePendingMessage,
+  );
   const pendingMessages = useOptimisticUserMessageStore(
     (state) => state.pendingMessages,
   );
@@ -639,7 +642,7 @@ export function ChatInterface({
     // entry is removed when the WebSocket echoes back the corresponding
     // `UserMessageEvent`. If the API call to send the message fails, the entry
     // is flipped to "error" with a retry link.
-    const pendingId = enqueuePendingMessage({
+    let pendingId = enqueuePendingMessage({
       conversationId: conversationId!,
       // `text` is what the user sees in the bubble; `content` is what we
       // actually hand to the server (the prompt may include an appended
@@ -670,7 +673,64 @@ export function ChatInterface({
         sendError instanceof Error
           ? sendError.message
           : t(I18nKey.CHAT_INTERFACE$FAILED_TO_SEND_MESSAGE);
-      markPendingMessageError(pendingId, sendErrorMessage);
+
+      // Embedded images can still fail delivery (oversized frame/body for
+      // the runtime, or a slow link timing out the HTTP fallback). Retry
+      // once with the images uploaded as workspace files and referenced by
+      // name in the prompt — the path oversized attachments already take —
+      // before surfacing the failure on the bubble.
+      let recovered = false;
+      if (imageUrls.length > 0 && imagesToEmbed.length > 0) {
+        try {
+          const fallbackUpload = await uploadFiles({
+            conversationId: conversationId!,
+            files: imagesToEmbed,
+          });
+          fallbackUpload.skipped_files.forEach((f) =>
+            displayErrorToast(f.reason),
+          );
+          if (fallbackUpload.uploaded_files.length > 0) {
+            const allUploadedFiles = [
+              ...uploadedFiles,
+              ...fallbackUpload.uploaded_files,
+            ];
+            const fallbackFilePrompt = `${t(I18nKey.CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE)}: ${fallbackUpload.uploaded_files.join("\n\n")}`;
+            const fallbackPrompt =
+              prompt.length > 0
+                ? `${prompt}\n\n${fallbackFilePrompt}`
+                : fallbackFilePrompt;
+            // Swap in a bubble whose stored content matches the prompt
+            // actually delivered, so the server echo consumes it.
+            removePendingMessage(pendingId);
+            pendingId = enqueuePendingMessage({
+              conversationId: conversationId!,
+              text: content,
+              content: fallbackPrompt,
+              draftRevision,
+              imageUrls,
+              fileUrls: allUploadedFiles,
+              timestamp,
+            });
+            await send(
+              createChatMessage(
+                fallbackPrompt,
+                [],
+                allUploadedFiles,
+                timestamp,
+              ),
+            );
+            const errors = useErrorMessageStore.getState();
+            if (errors.errorCode === STARTUP_UPLOAD_ERROR_CODE)
+              errors.removeErrorMessage();
+            recovered = true;
+          }
+        } catch {
+          recovered = false;
+        }
+      }
+      if (!recovered) {
+        markPendingMessageError(pendingId, sendErrorMessage);
+      }
     }
   };
 

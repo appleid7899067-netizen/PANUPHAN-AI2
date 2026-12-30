@@ -115,11 +115,55 @@ export async function sendMessageWithAttachments(options: {
   }
 
   assertActiveEnvironment(environment);
-  await AgentServerConversationService.sendMessage(
-    conversationId,
-    messageContent,
-    runtime,
-  );
+  try {
+    await AgentServerConversationService.sendMessage(
+      conversationId,
+      messageContent,
+      runtime,
+    );
+  } catch (sendError) {
+    // Embedded images can still fail delivery (oversized body for the
+    // runtime, or a slow link timing out the HTTP post). Retry once with
+    // the images uploaded as workspace files and referenced by name in
+    // the prompt, mirroring the in-conversation send path; if the upload
+    // also fails, surface the original send error.
+    if (imageUrls.length === 0 || imagesToEmbed.length === 0) {
+      throw sendError;
+    }
+    const fallbackUpload = await uploadFilesToConversation(
+      conversationId,
+      imagesToEmbed,
+      undefined,
+      runtime,
+    );
+    fallbackUpload.skipped_files.forEach((file) =>
+      displayErrorToast(file.reason),
+    );
+    if (fallbackUpload.uploaded_files.length === 0) {
+      throw sendError;
+    }
+    const fallbackFilePrompt = `${t(I18nKey.CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE)}: ${fallbackUpload.uploaded_files.join("\n\n")}`;
+    const fallbackPrompt =
+      prompt.length > 0
+        ? `${prompt}\n\n${fallbackFilePrompt}`
+        : fallbackFilePrompt;
+    assertActiveEnvironment(environment);
+    await AgentServerConversationService.sendMessage(
+      conversationId,
+      {
+        role: "user",
+        content: [{ type: "text", text: fallbackPrompt }],
+      },
+      runtime,
+    );
+    return {
+      text: content,
+      content: fallbackPrompt,
+      imageUrls,
+      fileUrls: [...uploadedFiles, ...fallbackUpload.uploaded_files],
+      timestamp,
+    };
+  }
 
   return {
     text: content,

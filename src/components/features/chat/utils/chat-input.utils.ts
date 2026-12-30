@@ -53,10 +53,14 @@ export function partitionImagesForUpload(
 
 /**
  * Data URLs longer than this travel as workspace file uploads instead of
- * embedded content: multi-megabyte base64 payloads can exceed transport
- * frame limits on the way to the runtime and stall delivery.
+ * embedded content. The cap keeps WebSocket frames and HTTP fallback
+ * bodies (~256K chars ≈ 192KiB binary) well under the runtime's frame
+ * limits and fast enough for mobile links: a ~1MB embedded payload could
+ * exceed the session socket's max frame size or time out the HTTP post,
+ * surfacing as a failed send even though the image itself was fine.
+ * Larger images upload to the workspace, where the agent reads the file.
  */
-export const MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH = 1_000_000;
+export const MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH = 256_000;
 
 /**
  * Collect files from a paste event, including clipboard image items.

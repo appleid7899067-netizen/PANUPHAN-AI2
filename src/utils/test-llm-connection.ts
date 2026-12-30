@@ -138,7 +138,9 @@ export async function testLlmConnection({
 
   const { provider, model: bareModel } = extractModelAndProvider(trimmedModel);
   const resolvedBaseUrl =
-    baseUrl?.trim() || (provider ? KNOWN_PROVIDER_BASE_URLS[provider] : "") || "";
+    baseUrl?.trim() ||
+    (provider ? KNOWN_PROVIDER_BASE_URLS[provider] : "") ||
+    "";
   if (!resolvedBaseUrl) {
     return { ok: false, reason: "missing-base-url", latencyMs: elapsed() };
   }

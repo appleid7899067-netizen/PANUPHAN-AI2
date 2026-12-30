@@ -24,7 +24,7 @@ export function ModelPickerSearchInput({
   focusOnMount,
   onKeyDown,
   className,
-}) {
+}: ModelPickerSearchInputProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
 
   // Focus on mount when requested (picker panels): ref-based so it does not

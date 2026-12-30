@@ -982,6 +982,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
       [scrollParent],
     );
 
+    // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual's useVirtualizer cannot be memoized by the React Compiler
     const rowVirtualizer = useVirtualizer({
       count: renderedItems.length,
       getScrollElement: () => scrollParent ?? null,

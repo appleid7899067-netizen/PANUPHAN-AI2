@@ -26,11 +26,7 @@ export const COW_BACKEND_NAME = "Cow agent";
 const COW_QR_SCHEMES = ["cowagent", "cow", "panucow"];
 
 export type CowErrorCode =
-  | "empty"
-  | "invalid-scheme"
-  | "no-host"
-  | "invalid-port"
-  | "insecure-remote";
+  "empty" | "invalid-scheme" | "no-host" | "invalid-port" | "insecure-remote";
 
 export type CowPayload =
   | { ok: true; host: string; apiKey: string; name: string | null }
@@ -55,14 +51,15 @@ interface HostInput {
 
 /** Three-state port read: absent, malformed, or a usable number. */
 type PortRead =
-  | { kind: "absent" }
-  | { kind: "invalid" }
-  | { kind: "ok"; port: number };
+  { kind: "absent" } | { kind: "invalid" } | { kind: "ok"; port: number };
 
 function readPortValue(value: unknown): PortRead {
-  if (value === null || value === undefined || value === "") return { kind: "absent" };
+  if (value === null || value === undefined || value === "")
+    return { kind: "absent" };
   if (typeof value === "number") {
-    return isPortNumber(value) ? { kind: "ok", port: value } : { kind: "invalid" };
+    return isPortNumber(value)
+      ? { kind: "ok", port: value }
+      : { kind: "invalid" };
   }
   if (typeof value === "string") {
     const trimmed = value.trim();
@@ -135,7 +132,12 @@ function readHostInput(value: string): HostInput | null {
  */
 export function isPublicCowHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (host === "localhost" || host === "::1" || host === "::" || host === "0.0.0.0")
+  if (
+    host === "localhost" ||
+    host === "::1" ||
+    host === "::" ||
+    host === "0.0.0.0"
+  )
     return false;
   if (/^127\./.test(host) || /^::ffff:127\./i.test(host)) return false;
   if (/^10\./.test(host) || /^192\.168\./.test(host)) return false;
@@ -157,12 +159,17 @@ export function isPublicCowHost(hostname: string): boolean {
  * rather than silently upgraded — the user should know their endpoint is being
  * reached in the clear, not have that decision made for them.
  */
-function resolveOrigin(input: HostInput): { origin: string } | { error: CowErrorCode } {
+function resolveOrigin(
+  input: HostInput,
+): { origin: string } | { error: CowErrorCode } {
   const publicHost = isPublicCowHost(input.hostname);
-  if (input.scheme === "http" && publicHost) return { error: "insecure-remote" };
+  if (input.scheme === "http" && publicHost)
+    return { error: "insecure-remote" };
 
   const protocol = publicHost ? "https" : "http";
-  const host = input.hostname.includes(":") ? `[${input.hostname}]` : input.hostname;
+  const host = input.hostname.includes(":")
+    ? `[${input.hostname}]`
+    : input.hostname;
   // Only a LAN address gets the implied Cow port; a public one keeps the
   // scheme's default, so `cow.example.com` stays port-less.
   const port = input.port ?? (publicHost ? null : COW_DEFAULT_PORT);
@@ -197,7 +204,10 @@ export function parseCowConnectionPayload(rawText: string): CowPayload {
   if (!text) return fail("empty");
 
   if (text.startsWith("{")) return parseJsonPayload(text);
-  if (/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\/.*/s.test(text) && !/^https?:\/\//i.test(text)) {
+  if (
+    /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\/.*/s.test(text) &&
+    !/^https?:\/\//i.test(text)
+  ) {
     return parseDeepLink(text);
   }
   return parsePlainAddress(text);
@@ -285,10 +295,10 @@ function parsePlainAddress(text: string): CowPayload {
   if (!input) {
     // Distinguish "no host" from "host with a broken port" so the error names
     // the field the user actually has to fix.
-    const { port } = splitHostPort(text.replace(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//, ""));
-    return port.kind === "invalid"
-      ? fail("invalid-port")
-      : fail("no-host");
+    const { port } = splitHostPort(
+      text.replace(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//, ""),
+    );
+    return port.kind === "invalid" ? fail("invalid-port") : fail("no-host");
   }
   const resolved = resolveOrigin(input);
   if ("error" in resolved) return fail(resolved.error);

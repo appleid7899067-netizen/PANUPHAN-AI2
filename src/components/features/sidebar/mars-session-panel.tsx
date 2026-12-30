@@ -282,6 +282,7 @@ export function MarsSessionPanel({ backend }: MarsSessionPanelProps) {
       data-testid="mars-session-panel"
       className="flex h-full min-h-0 w-full flex-col"
     >
+      {/* eslint-disable-next-line shadcn/no-arbitrary-values -- negative-margin bleed width has no spacing-scale equivalent */}
       <div className="-ml-2.5 box-border w-[calc(100%+0.625rem)] max-w-none">
         <div className="flex min-w-0 flex-nowrap items-center gap-x-1 py-2 pl-2.5 pr-2.5">
           <div ref={menuRef} className="relative min-w-0 flex-1">
@@ -319,6 +320,7 @@ export function MarsSessionPanel({ backend }: MarsSessionPanelProps) {
                 </p>
                 <div
                   className={cn(
+                    // eslint-disable-next-line shadcn/no-arbitrary-values -- dropdown capped at 40vh of the viewport
                     "max-h-[40vh] overflow-y-auto",
                     dropdownMenuListClassName,
                   )}

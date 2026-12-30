@@ -82,7 +82,10 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
     async (payload: CowPayload) => {
       if (settledRef.current) return;
       if (!payload.ok) {
-        setStatus({ kind: "error", message: cowErrorMessage(payload.error.code, t) });
+        setStatus({
+          kind: "error",
+          message: cowErrorMessage(payload.error.code, t),
+        });
         return;
       }
 
@@ -92,7 +95,9 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
       const draft = cowBackendFromPayload(payload);
       // An explicit key typed over a QR-supplied one wins: the QR may carry a
       // short-lived pairing key while the user wants a saved long-lived one.
-      const withKey = apiKey.trim() ? { ...draft, apiKey: apiKey.trim() } : draft;
+      const withKey = apiKey.trim()
+        ? { ...draft, apiKey: apiKey.trim() }
+        : draft;
       const named = name.trim() ? { ...withKey, name: name.trim() } : withKey;
 
       try {
@@ -139,7 +144,8 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
   const onPickImage = React.useCallback(
     async (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
-      event.target.value = "";
+      const input = event.target;
+      input.value = "";
       if (!file) return;
       setStatus({ kind: "connecting" });
       try {
@@ -173,7 +179,8 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
 
   return (
     <ModalBackdrop onClose={onClose} aria-label={t(I18nKey.COW$TITLE)}>
-      <div className="relative flex h-full w-full flex-col bg-container border border-bordered/50 rounded-xl overflow-hidden sm:h-auto sm:max-h-[85dvh] sm:w-[560px]">
+      {/* eslint-disable-next-line shadcn/no-arbitrary-values -- 85dvh modal height cap has no spacing-scale equivalent */}
+      <div className="relative flex h-full w-full flex-col bg-base-secondary border border-border/50 rounded-xl overflow-hidden sm:h-auto sm:max-h-[85dvh] sm:w-140">
         <div className="flex items-center justify-between px-4 py-3 shrink-0">
           <h2 className={modalTitleLgClassName}>{t(I18nKey.COW$TITLE)}</h2>
           <ModalCloseButton onClose={onClose} testId="cow-connect-close" />
@@ -205,7 +212,7 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
         <div className="flex-1 overflow-y-auto px-4 pb-4 flex flex-col gap-4">
           {mode === "scan" && canScan ? (
             <div className="flex flex-col gap-3">
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg bg-level-2 border border-bordered/40">
+              <div className="relative aspect-4/3 w-full overflow-hidden rounded-lg bg-base-secondary border border-border/40">
                 <video
                   ref={videoRef}
                   className="size-full object-cover"
@@ -221,7 +228,9 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
                   </div>
                 ) : null}
               </div>
-              <p className="text-xs text-tertiary">{t(I18nKey.COW$SCAN_POINT)}</p>
+              <p className="text-xs text-tertiary">
+                {t(I18nKey.COW$SCAN_POINT)}
+              </p>
               <div className="flex flex-wrap gap-2">
                 {status.kind === "scanning" ? (
                   <BrandButton
@@ -319,7 +328,9 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
                 isDisabled={isBusy}
               />
               {!canScan ? (
-                <p className="text-xs text-tertiary">{t(I18nKey.COW$SCAN_NONE)}</p>
+                <p className="text-xs text-tertiary">
+                  {t(I18nKey.COW$SCAN_NONE)}
+                </p>
               ) : null}
               <div className="flex justify-end gap-2">
                 <BrandButton
@@ -359,7 +370,7 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
             <p
               role="alert"
               data-testid="cow-error"
-              className="rounded-md border border-danger/40 bg-danger-subtle/20 px-3 py-2 text-sm text-danger"
+              className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
             >
               {status.message}
             </p>
@@ -394,7 +405,7 @@ function ModeTab({
         "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm",
         active
           ? "bg-primary/10 text-primary"
-          : "text-tertiary hover:bg-hover-opaque",
+          : "text-tertiary hover:bg-interactive-hover",
       )}
     >
       {icon}
@@ -404,7 +415,10 @@ function ModeTab({
 }
 
 /** Map a parse failure to the wording that tells the user what to fix. */
-function cowErrorMessage(code: CowErrorCode, t: (key: string) => string): string {
+function cowErrorMessage(
+  code: CowErrorCode,
+  t: (key: string) => string,
+): string {
   if (code === "insecure-remote") return t(I18nKey.COW$ERR_INSECURE);
   return t(I18nKey.COW$ERR_HOST);
 }
@@ -416,7 +430,10 @@ function cowErrorMessage(code: CowErrorCode, t: (key: string) => string): string
  */
 function probeErrorMessage(error: unknown, t: (key: string) => string): string {
   const message = error instanceof Error ? error.message : String(error ?? "");
-  if (message === INVALID_BACKEND_API_KEY_ERROR || message === "API key required") {
+  if (
+    message === INVALID_BACKEND_API_KEY_ERROR ||
+    message === "API key required"
+  ) {
     return t(I18nKey.COW$ERR_KEY);
   }
   if (
@@ -425,7 +442,11 @@ function probeErrorMessage(error: unknown, t: (key: string) => string): string {
   ) {
     return t(I18nKey.COW$ERR_OLD_SERVER);
   }
-  if (error instanceof Error && "code" in error && (error as { code?: string }).code === "AGENT_SERVER_UNKNOWN_VERSION") {
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    (error as { code?: string }).code === "AGENT_SERVER_UNKNOWN_VERSION"
+  ) {
     return t(I18nKey.COW$ERR_OLD_SERVER);
   }
   return `${t(I18nKey.COW$FAILED)}${isCorsOrNetworkError(error) ? `: ${t(I18nKey.COW$ERR_UNREACHABLE)}` : ` (${message})`}`;

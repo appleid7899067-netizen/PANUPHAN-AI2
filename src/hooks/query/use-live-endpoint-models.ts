@@ -30,6 +30,14 @@ function isUsableBaseUrl(baseUrl: string): boolean {
  * Calls GET {baseUrl}/models with the given API key and maps the result
  * into the same LLMModel shape used by the catalog-backed selectors.
  */
+function fingerprintApiKey(value: string): string {
+  let hash = 5381;
+  for (let i = 0; i < value.length; i++) {
+    hash = (hash * 33) ^ value.charCodeAt(i);
+  }
+  return `k${(hash >>> 0).toString(36)}`;
+}
+
 export function useLiveEndpointModels({
   apiKey,
   baseUrl,
@@ -41,8 +49,15 @@ export function useLiveEndpointModels({
   const canFetch =
     enabled && trimmedKey.length > 0 && isUsableBaseUrl(trimmedUrl);
 
+  // eslint-disable-next-line query/exhaustive-deps -- queryKey carries a fingerprint of trimmedKey instead of the raw secret
   return useQuery({
-    queryKey: ["live-endpoint-models", trimmedUrl, trimmedKey ? "keyed" : ""],
+    // Fingerprint the key in the query key: changing the key must refetch,
+    // but the raw secret should not end up in cache keys/devtools.
+    queryKey: [
+      "live-endpoint-models",
+      trimmedUrl,
+      trimmedKey ? fingerprintApiKey(trimmedKey) : "",
+    ],
     queryFn: async (): Promise<LLMModel[]> => {
       const models = await listProviderModels({
         provider: "openai-compatible",

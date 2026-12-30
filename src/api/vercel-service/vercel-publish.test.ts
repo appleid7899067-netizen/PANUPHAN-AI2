@@ -45,7 +45,9 @@ const link: ProjectVercelLink = {
   updatedAt: "2026-12-27T00:00:00.000Z",
 };
 
-const ready = (overrides: Partial<VercelDeployment> = {}): VercelDeployment => ({
+const ready = (
+  overrides: Partial<VercelDeployment> = {},
+): VercelDeployment => ({
   id: "dpl_1",
   url: "demo-abc.vercel.app",
   readyState: "READY",
@@ -67,7 +69,11 @@ describe("building the deployment files", () => {
     );
 
     expect(files).toEqual([
-      { file: "index.html", data: await blobToBase64(new Blob(["hi"])), encoding: "base64" },
+      {
+        file: "index.html",
+        data: await blobToBase64(new Blob(["hi"])),
+        encoding: "base64",
+      },
     ]);
     expect(files[0].data).toBe("aGk=");
   });
@@ -118,7 +124,11 @@ describe("publishing a project", () => {
     mocks.downloadArtifact.mockResolvedValue(new Blob(["hi"]));
     mocks.createDeployment.mockResolvedValue(ready({ readyState: "QUEUED" }));
     mocks.waitForDeployment.mockImplementation(
-      async (_token, _id, options: { onUpdate?: (d: VercelDeployment) => void }) => {
+      async (
+        _token,
+        _id,
+        options: { onUpdate?: (d: VercelDeployment) => void },
+      ) => {
         options.onUpdate?.(ready({ readyState: "BUILDING" }));
         options.onUpdate?.(ready());
         return ready();
@@ -152,7 +162,11 @@ describe("publishing a project", () => {
     mocks.downloadArtifact.mockResolvedValue(new Blob(["hi"]));
     mocks.createDeployment.mockResolvedValue(ready({ readyState: "QUEUED" }));
     mocks.waitForDeployment.mockResolvedValue(
-      ready({ readyState: "ERROR", errorMessage: "Command failed", aliases: [] }),
+      ready({
+        readyState: "ERROR",
+        errorMessage: "Command failed",
+        aliases: [],
+      }),
     );
 
     const result = await publishProjectToVercel({ projectId: "p1", link });

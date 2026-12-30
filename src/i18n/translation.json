@@ -57172,6 +57172,21 @@
   },
   "SETTINGS$SIMPLE_MODE": {
     "en": "Simple mode (only the essentials)",
-    "th": "โหมดง่าย (เฉพาะสิ่งจำเป็น)"
+    "th": "โหมดง่าย (เฉพาะสิ่งจำเป็น)",
+    "ja": "シンプルモード（必須項目のみ）",
+    "zh-CN": "简易模式（仅保留必要项）",
+    "zh-TW": "簡易模式（僅保留必要項）",
+    "ko-KR": "간단 모드(필수 요소만)",
+    "no": "Enkel modus (kun det viktigste)",
+    "ar": "الوضع البسيط (الأساسيات فقط)",
+    "de": "Einfacher Modus (nur das Wichtigste)",
+    "fr": "Mode simple (l'essentiel uniquement)",
+    "it": "Modalità semplice (solo l'essenziale)",
+    "pt": "Modo simples (apenas o essencial)",
+    "es": "Modo simple (solo lo esencial)",
+    "ca": "Mode senzill (només l'essencial)",
+    "tr": "Basit mod (yalnızca temeller)",
+    "uk": "Простий режим (лише найважливіше)",
+    "id": "Mode sederhana (hanya yang penting)"
   }
 }

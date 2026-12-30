@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("#/components/features/chat/utils/chat-input.utils", () => ({
   partitionImagesForUpload: mocks.partition,
+  MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH: 1_000_000,
 }));
 
 vi.mock("#/utils/file-validation", () => ({
@@ -201,5 +202,40 @@ describe("sendMessageWithAttachments", () => {
         text: expect.stringContaining("/workspace/large.png"),
       }),
     ]);
+  });
+
+  it("omits the text part for an image-only message", async () => {
+    const plain = options();
+    plain.content = "";
+    plain.files = [];
+    plain.imagesMarkedUploadAsFile = [];
+    mocks.partition.mockReturnValue({
+      imagesToEmbed: [image],
+      imagesAsFiles: [],
+    });
+    mocks.upload.mockResolvedValue({ skipped_files: [], uploaded_files: [] });
+
+    const result = await sendMessageWithAttachments(plain);
+
+    expect(mocks.sendMessage.mock.calls[0][1].content).toEqual([
+      { type: "image", image_urls: ["data:image/png;base64,aW1hZ2U="] },
+    ]);
+    expect(result.content).toBe("");
+  });
+
+  it("uploads an image whose embedded data URL is too large", async () => {
+    mocks.convert.mockResolvedValue(
+      `data:image/png;base64,${"x".repeat(1_000_001)}`,
+    );
+
+    const result = await sendMessageWithAttachments(options());
+
+    expect(mocks.upload).toHaveBeenCalledWith(
+      "conversation-1",
+      [documentFile, imageFile, image],
+      undefined,
+      { kind: "remote" },
+    );
+    expect(result.imageUrls).toEqual([]);
   });
 });

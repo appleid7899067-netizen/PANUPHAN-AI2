@@ -29,23 +29,78 @@ const ENCODE_ATTEMPTS = [
 const PASSTHROUGH_TYPES = new Set(["image/gif", "image/svg+xml"]);
 const MUST_CONVERT_TYPES = new Set(["image/heic", "image/heif"]);
 
-async function decodeImage(file: File): Promise<ImageBitmap> {
+interface DecodedImage {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  close?: () => void;
+}
+
+async function decodeWithBitmap(file: File): Promise<DecodedImage> {
+  let bitmap: ImageBitmap;
   try {
-    return await createImageBitmap(file, { imageOrientation: "from-image" });
+    bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
   } catch {
-    return createImageBitmap(file);
+    bitmap = await createImageBitmap(file);
+  }
+  return {
+    source: bitmap,
+    width: bitmap.width,
+    height: bitmap.height,
+    close:
+      typeof bitmap.close === "function" ? () => bitmap.close() : undefined,
+  };
+}
+
+/**
+ * Second decode tier for formats createImageBitmap refuses but <img> can
+ * render (notably HEIC in Safari). Bounded by a timeout so a pathological
+ * file cannot hang attachment.
+ */
+async function decodeWithImageElement(file: File): Promise<DecodedImage> {
+  if (
+    typeof URL.createObjectURL !== "function" ||
+    typeof Image === "undefined"
+  ) {
+    throw new Error("Image element decoding unavailable");
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      const timer = setTimeout(
+        () => reject(new Error("Image decode timed out")),
+        10_000,
+      );
+      element.onload = () => {
+        clearTimeout(timer);
+        resolve(element);
+      };
+      element.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error("Image decode failed"));
+      };
+      element.src = url;
+    });
+    return {
+      source: image,
+      width: image.naturalWidth || image.width,
+      height: image.naturalHeight || image.height,
+    };
+  } finally {
+    URL.revokeObjectURL?.(url);
   }
 }
 
 async function encodeResized(
-  bitmap: ImageBitmap,
+  decoded: DecodedImage,
   maxEdgePx: number,
   quality: number,
 ): Promise<Blob | null> {
-  const longestEdge = Math.max(bitmap.width, bitmap.height);
+  const longestEdge = Math.max(decoded.width, decoded.height);
   const scale = Math.min(1, maxEdgePx / longestEdge);
-  const width = Math.max(1, Math.round(bitmap.width * scale));
-  const height = Math.max(1, Math.round(bitmap.height * scale));
+  const width = Math.max(1, Math.round(decoded.width * scale));
+  const height = Math.max(1, Math.round(decoded.height * scale));
 
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -56,7 +111,7 @@ async function encodeResized(
   // JPEG has no alpha channel; flatten transparency onto white.
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, width, height);
-  context.drawImage(bitmap, 0, 0, width, height);
+  context.drawImage(decoded.source, 0, 0, width, height);
 
   return new Promise<Blob | null>((resolve) => {
     canvas.toBlob((blob) => resolve(blob), "image/jpeg", quality);
@@ -79,19 +134,23 @@ async function normalizeImage(
     return { file, uploadAsFile: false };
   }
 
-  let bitmap: ImageBitmap;
+  let decoded: DecodedImage;
   try {
-    bitmap = await decodeImage(file);
+    decoded = await decodeWithBitmap(file);
   } catch {
-    // The browser cannot decode this format (e.g. HEIC in Chrome):
-    // embedding would hand the runtime unreadable bytes, so deliver
-    // the file to the workspace instead.
-    return { file, uploadAsFile: true };
+    try {
+      decoded = await decodeWithImageElement(file);
+    } catch {
+      // No decoder in this browser can read the image (e.g. HEIC in
+      // Chrome): embedding would hand the runtime unreadable bytes, so
+      // deliver the file to the workspace instead.
+      return { file, uploadAsFile: true };
+    }
   }
 
   try {
     const mustConvert = MUST_CONVERT_TYPES.has(type);
-    const longestEdge = Math.max(bitmap.width, bitmap.height);
+    const longestEdge = Math.max(decoded.width, decoded.height);
     const needsReencode =
       mustConvert ||
       longestEdge > MAX_IMAGE_EDGE_PX ||
@@ -103,7 +162,7 @@ async function normalizeImage(
     let bestBlob: Blob | null = null;
     for (const attempt of ENCODE_ATTEMPTS) {
       const blob = await encodeResized(
-        bitmap,
+        decoded,
         attempt.maxEdgePx,
         attempt.quality,
       );
@@ -124,7 +183,7 @@ async function normalizeImage(
       uploadAsFile: false,
     };
   } finally {
-    if (typeof bitmap.close === "function") bitmap.close();
+    decoded.close?.();
   }
 }
 

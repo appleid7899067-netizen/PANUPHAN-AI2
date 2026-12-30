@@ -9,7 +9,10 @@ import AgentServerConversationService from "#/api/conversation-service/agent-ser
 import type { SendMessageRequest } from "#/api/conversation-service/agent-server-conversation-service.types";
 import { convertImageToBase64 } from "#/utils/convert-image-to-base-64";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
-import { partitionImagesForUpload } from "#/components/features/chat/utils/chat-input.utils";
+import {
+  MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH,
+  partitionImagesForUpload,
+} from "#/components/features/chat/utils/chat-input.utils";
 import { validateFiles } from "#/utils/file-validation";
 import { I18nKey } from "#/i18n/declaration";
 
@@ -57,10 +60,17 @@ export async function sendMessageWithAttachments(options: {
     imagesToEmbed.map((image) => convertImageToBase64(image)),
   );
   const imageUrls = embedResults.flatMap((result) =>
-    result.status === "fulfilled" ? [result.value] : [],
+    result.status === "fulfilled" &&
+    result.value.length <= MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH
+      ? [result.value]
+      : [],
   );
   embedResults.forEach((result, index) => {
-    if (result.status === "rejected") {
+    if (
+      result.status === "rejected" ||
+      (result.status === "fulfilled" &&
+        result.value.length > MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH)
+    ) {
       filesToUpload.push(imagesToEmbed[index]);
     }
   });
@@ -90,9 +100,11 @@ export async function sendMessageWithAttachments(options: {
 
   const timestamp = new Date().toISOString();
 
+  // Omit the text part for an image-only message: an empty text part is
+  // at best wasted payload and at worst rejected by the runtime.
   const messageContent: SendMessageRequest = {
     role: "user",
-    content: [{ type: "text", text: prompt }],
+    content: prompt ? [{ type: "text", text: prompt }] : [],
   };
 
   if (imageUrls.length > 0) {

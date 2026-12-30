@@ -48,6 +48,12 @@ export const FILE_SERVICE_HANDLERS = [
     }),
   ),
 
+  // File uploads (SDK RemoteWorkspace.fileUpload) succeed without storing.
+  http.post("*/api/file/upload", async ({ request }) => {
+    await request.formData().catch(() => null);
+    return HttpResponse.json({ success: true });
+  }),
+
   http.get("*/api/file/home", async () =>
     HttpResponse.json(MOCK_FILE_BROWSER_HOME),
   ),

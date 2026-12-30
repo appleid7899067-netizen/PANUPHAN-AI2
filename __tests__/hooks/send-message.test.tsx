@@ -85,6 +85,22 @@ describe("sending chat messages", () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
+  it("sends an image-only message with empty text", async () => {
+    const sendMessage = vi.fn().mockResolvedValue({ queued: false });
+    const { result } = renderSendMessageHook({ sendMessage });
+
+    await expect(
+      result.current.send({
+        action: "message",
+        args: { content: "", image_urls: ["data:image/png;base64,abc"] },
+      }),
+    ).resolves.toEqual({ queued: false });
+    expect(sendMessage).toHaveBeenCalledWith({
+      role: "user",
+      content: [{ type: "image", image_urls: ["data:image/png;base64,abc"] }],
+    });
+  });
+
   it("converts text chat input into a user WebSocket message", async () => {
     const sendMessage = vi.fn().mockResolvedValue({ queued: true });
     const { result } = renderSendMessageHook({ sendMessage });

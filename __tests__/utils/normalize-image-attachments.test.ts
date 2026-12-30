@@ -42,6 +42,32 @@ afterEach(() => {
   HTMLCanvasElement.prototype.toBlob = originalToBlob;
 });
 
+function stubImageElement(loads: boolean, width = 4000, height = 3000) {
+  class FakeImage {
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    naturalWidth = width;
+    naturalHeight = height;
+    width = width;
+    height = height;
+    set src(_value: string) {
+      queueMicrotask(() => {
+        if (loads) {
+          this.onload?.();
+        } else {
+          this.onerror?.();
+        }
+      });
+    }
+  }
+  vi.stubGlobal("Image", FakeImage);
+  vi.stubGlobal("URL", {
+    ...URL,
+    createObjectURL: vi.fn(() => "blob:fake"),
+    revokeObjectURL: vi.fn(),
+  });
+}
+
 describe("normalizeImageAttachments", () => {
   it("passes small images through untouched", async () => {
     createImageBitmapMock.mockResolvedValue(fakeBitmap(800, 600));
@@ -100,6 +126,7 @@ describe("normalizeImageAttachments", () => {
 
   it("marks browser-undecodable images (e.g. HEIC) as upload-as-file", async () => {
     createImageBitmapMock.mockRejectedValue(new Error("unsupported format"));
+    stubImageElement(false);
     const heic = fileWithSize("photo.heic", "image/heic", 4 * 1024 * 1024);
 
     const { files, uploadAsFileNames } = await normalizeImageAttachments([
@@ -140,6 +167,7 @@ describe("normalizeImageAttachments", () => {
     createImageBitmapMock
       .mockResolvedValueOnce(fakeBitmap(800, 600))
       .mockRejectedValueOnce(new Error("unsupported format"));
+    stubImageElement(false);
     const small = fileWithSize("a.png", "image/png", 100 * 1024);
     const heic = fileWithSize("b.heic", "image/heic", 1024 * 1024);
     const gif = fileWithSize("c.gif", "image/gif", 1024 * 1024);
@@ -152,5 +180,20 @@ describe("normalizeImageAttachments", () => {
 
     expect(files).toEqual([small, heic, gif]);
     expect(uploadAsFileNames).toEqual(["b.heic"]);
+  });
+
+  it("falls back to <img> decoding when createImageBitmap rejects (Safari HEIC)", async () => {
+    createImageBitmapMock.mockRejectedValue(new Error("unsupported format"));
+    stubImageElement(true);
+    const heic = fileWithSize("photo.heic", "image/heic", 5 * 1024 * 1024);
+
+    const { files, uploadAsFileNames } = await normalizeImageAttachments([
+      heic,
+    ]);
+
+    expect(files[0].name).toBe("photo.jpg");
+    expect(files[0].type).toBe("image/jpeg");
+    expect(canvases[0].width).toBe(2048);
+    expect(uploadAsFileNames).toEqual([]);
   });
 });

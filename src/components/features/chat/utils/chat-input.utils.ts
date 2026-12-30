@@ -52,6 +52,13 @@ export function partitionImagesForUpload(
 }
 
 /**
+ * Data URLs longer than this travel as workspace file uploads instead of
+ * embedded content: multi-megabyte base64 payloads can exceed transport
+ * frame limits on the way to the runtime and stall delivery.
+ */
+export const MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH = 1_000_000;
+
+/**
  * Collect files from a paste event, including clipboard image items.
  */
 export function getClipboardFiles(clipboardData: DataTransfer): File[] {

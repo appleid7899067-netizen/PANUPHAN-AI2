@@ -33,14 +33,20 @@ export function useSendMessage() {
           };
         };
 
-        if (action === "message" && args?.content) {
+        // An image-only message has empty text but must still send.
+        if (
+          action === "message" &&
+          (args?.content || args?.image_urls?.length)
+        ) {
           // Build agent-server message content array
-          const content: Array<MessageContent> = [
-            {
+          const content: Array<MessageContent> = [];
+
+          if (args.content) {
+            content.push({
               type: "text",
               text: args.content,
-            },
-          ];
+            });
+          }
 
           // Add images if present - using SDK's ImageContent format
           if (args.image_urls && args.image_urls.length > 0) {

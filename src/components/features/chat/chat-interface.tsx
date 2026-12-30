@@ -82,6 +82,7 @@ import { hasConversationStarted } from "./components/resolve-picker-kind";
 import { ComposerDockedProvider } from "#/context/composer-docked-context";
 import {
   isContentEmpty,
+  MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH,
   partitionImagesForUpload,
 } from "./utils/chat-input.utils";
 
@@ -592,14 +593,22 @@ export function ChatInterface({
       imagesToEmbed.map((image) => convertImageToBase64(image)),
     );
     const imageUrls = embedResults.flatMap((result) =>
-      result.status === "fulfilled" ? [result.value] : [],
+      result.status === "fulfilled" &&
+      result.value.length <= MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH
+        ? [result.value]
+        : [],
     );
     const filesToUpload = [
       ...files,
       ...imagesAsFiles,
-      ...imagesToEmbed.filter(
-        (_, index) => embedResults[index].status === "rejected",
-      ),
+      ...imagesToEmbed.filter((_image, index) => {
+        const result = embedResults[index];
+        return (
+          result.status === "rejected" ||
+          (result.status === "fulfilled" &&
+            result.value.length > MAX_EMBEDDED_IMAGE_DATA_URL_LENGTH)
+        );
+      }),
     ];
 
     const timestamp = new Date().toISOString();

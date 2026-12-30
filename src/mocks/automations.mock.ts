@@ -42,29 +42,6 @@ export const MOCK_AUTOMATIONS_RESPONSE: AutomationsResponse = {
       last_triggered_at: daysAgo(0),
     },
     {
-      id: "a1000000-0000-0000-0000-000000000002",
-      name: "Nightly Security Pass",
-      tags: [],
-      trigger: {
-        type: "cron",
-        schedule: "30 1 * * *",
-        schedule_human: "Daily at 01:30",
-      },
-      enabled: true,
-      repository: "acme/backend-api",
-      model: "security-careful",
-      timeout: 900,
-      created_at: daysAgo(60),
-      updated_at: now,
-      prompt:
-        "Scan the acme/backend-api repository for known security vulnerabilities, outdated dependencies, and insecure code patterns. Produce a prioritized remediation summary.",
-      branch: "main",
-      plugins: ["GitHub"],
-      notification: "Email to security-team@acme.com",
-      timezone: "UTC",
-      last_triggered_at: daysAgo(0),
-    },
-    {
       id: "a1000000-0000-0000-0000-000000000003",
       name: "Docs Sync on Push",
       tags: [],
@@ -182,5 +159,5 @@ export const MOCK_AUTOMATIONS_RESPONSE: AutomationsResponse = {
       last_triggered_at: daysAgo(3),
     },
   ],
-  total: 7,
+  total: 6,
 };

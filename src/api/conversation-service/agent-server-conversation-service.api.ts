@@ -1876,6 +1876,42 @@ class AgentServerConversationService {
       effort,
     );
   }
+
+  /**
+   * Switch the reasoning effort of a native conversation, live. `null`
+   * clears the session override so the configured `llm.reasoning_effort`
+   * applies again. Cloud conversations switch on their runtime sandbox
+   * directly (the cloud app server exposes no proxy for this endpoint),
+   * the same direct-host path as `condenseConversation`.
+   */
+  static async switchReasoningEffort(
+    conversationId: string,
+    effort: string | null,
+    runtime?: {
+      conversationUrl?: string | null;
+      sessionApiKey?: string | null;
+    },
+  ): Promise<void> {
+    const { backend } = getActiveBackend();
+    if (backend.kind === "cloud") {
+      if (!runtime?.conversationUrl) {
+        throw new Error(
+          "AgentServerConversationService.switchReasoningEffort requires a conversation URL on cloud backends",
+        );
+      }
+      await new ConversationClient(
+        getAgentServerClientOptions({
+          conversationUrl: runtime.conversationUrl,
+          sessionApiKey: runtime.sessionApiKey,
+        }),
+      ).switchReasoningEffort(conversationId, effort);
+      return;
+    }
+
+    await new ConversationClient(
+      getAgentServerClientOptions(),
+    ).switchReasoningEffort(conversationId, effort);
+  }
 }
 
 export default AgentServerConversationService;

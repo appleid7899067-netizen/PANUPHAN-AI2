@@ -49,6 +49,26 @@ vi.mock("#/hooks/query/use-acp-session-models", () => ({
     currentEffort: conversation?.acp_current_effort ?? null,
   }),
 }));
+const switchReasoningEffortMutate = vi.fn();
+vi.mock("#/hooks/mutation/use-switch-reasoning-effort", () => ({
+  useSwitchReasoningEffort: () => ({ mutate: switchReasoningEffortMutate }),
+}));
+vi.mock("#/hooks/query/use-reasoning-session-effort", () => ({
+  useReasoningSessionEffort: (
+    conversation:
+      | {
+          reasoning_available_efforts?: unknown[] | null;
+          reasoning_current_effort?: string | null;
+        }
+      | null
+      | undefined,
+  ) => ({
+    efforts: conversation?.reasoning_available_efforts ?? [],
+    currentEffort: conversation?.reasoning_current_effort ?? null,
+  }),
+  REASONING_SESSION_RUNTIME_QUERY_KEY: "reasoning-session-runtime",
+}));
+
 const discoveryMock = vi.fn();
 vi.mock("#/hooks/query/use-acp-model-discovery", () => ({
   useAcpModelDiscovery: () => ({
@@ -88,6 +108,7 @@ describe("ChatInputModel", () => {
     });
     switchAcpModelMutate.mockReset();
     switchAcpEffortMutate.mockReset();
+    switchReasoningEffortMutate.mockReset();
     sessionModelsMock.mockReturnValue([]);
     discoveryMock.mockReturnValue({ models: [], defaultModelId: null });
     clearPendingHomeModelPick("local-1", null);
@@ -505,6 +526,83 @@ describe("ChatInputModel", () => {
       ).not.toBeInTheDocument();
     },
   );
+
+  it("shows a native conversation's effort levels and switches them live", () => {
+    useActiveConversationMock.mockReturnValue({
+      data: {
+        conversation_id: "test-conversation-id",
+        llm_model: "openai/gpt-5",
+        reasoning_current_effort: "high",
+        reasoning_available_efforts: EFFORTS,
+      },
+    });
+
+    renderWithProviders(<ChatInputModel />);
+
+    const trigger = screen.getByTestId("chat-input-llm-model");
+    expect(trigger).toHaveAttribute("title", "openai/gpt-5 \u00b7 High");
+    fireEvent.click(trigger);
+    expect(
+      screen.getByTestId("chat-input-reasoning-effort-option-high"),
+    ).toHaveAttribute("aria-pressed", "true");
+    // Native switches can return to the agent's own effort (null clears).
+    expect(
+      screen.getByTestId("chat-input-reasoning-effort-option-agent-default"),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByTestId("chat-input-reasoning-effort-option-low"),
+    );
+    expect(switchReasoningEffortMutate).toHaveBeenCalledWith({
+      conversationId: "test-conversation-id",
+      effort: "low",
+      conversationUrl: null,
+      sessionApiKey: null,
+    });
+  });
+
+  it("clears a native effort override via the agent default chip", () => {
+    useActiveConversationMock.mockReturnValue({
+      data: {
+        conversation_id: "test-conversation-id",
+        llm_model: "openai/gpt-5",
+        reasoning_current_effort: "high",
+        reasoning_available_efforts: EFFORTS,
+      },
+    });
+
+    renderWithProviders(<ChatInputModel />);
+    fireEvent.click(screen.getByTestId("chat-input-llm-model"));
+    fireEvent.click(
+      screen.getByTestId("chat-input-reasoning-effort-option-agent-default"),
+    );
+
+    expect(switchReasoningEffortMutate).toHaveBeenCalledWith({
+      conversationId: "test-conversation-id",
+      effort: null,
+      conversationUrl: null,
+      sessionApiKey: null,
+    });
+  });
+
+  it("hides native effort controls when the model offers none", () => {
+    useActiveConversationMock.mockReturnValue({
+      data: {
+        conversation_id: "test-conversation-id",
+        llm_model: "openai/gpt-5",
+      },
+    });
+
+    renderWithProviders(<ChatInputModel />);
+    fireEvent.click(screen.getByTestId("chat-input-llm-model"));
+
+    expect(
+      screen.queryByTestId("chat-input-reasoning-effort-option-agent-default"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("chat-input-reasoning-effort-option-high"),
+    ).not.toBeInTheDocument();
+  });
 
   it("saves the home effort for the chosen model and offers the agent's own", () => {
     discoveryMock.mockReturnValue({

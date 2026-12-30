@@ -45,6 +45,7 @@ import { ScrollToBottomButton } from "#/components/shared/buttons/scroll-to-bott
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { ChatMessagesSkeleton } from "./chat-messages-skeleton";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message";
 import { useErrorMessageStore } from "#/stores/error-message-store";
 import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
@@ -402,9 +403,7 @@ export function ChatInterface({
         preserveScrollPosition.current = null;
         preserveScrollAnchor.current = null;
         const message =
-          error instanceof Error && error.message
-            ? error.message
-            : t(I18nKey.ERROR$GENERIC);
+          retrieveAxiosErrorMessage(error) || t(I18nKey.ERROR$GENERIC);
         setErrorMessage(message);
       });
     },

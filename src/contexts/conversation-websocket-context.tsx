@@ -65,6 +65,7 @@ import type {
 import { handleActionEventCacheInvalidation } from "#/utils/cache-utils";
 import { buildWebSocketUrl } from "#/utils/websocket-url";
 import { createSeqCursor, type SeqCursor } from "#/utils/session-seq-cursor";
+import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message";
 import type {
   AppConversation,
   SendMessageRequest,
@@ -1602,7 +1603,7 @@ export function ConversationWebSocketProvider({
               ? "Planning conversation is not ready yet"
               : "No conversation ID available",
           );
-          setErrorMessage(error.message);
+          setErrorMessage(retrieveAxiosErrorMessage(error));
           throw error;
         }
 
@@ -1656,9 +1657,8 @@ export function ConversationWebSocketProvider({
           return { queued: true };
         } catch (error) {
           const errorMessage =
-            error instanceof Error
-              ? error.message
-              : "Failed to queue message for delivery";
+            retrieveAxiosErrorMessage(error) ||
+            "Failed to queue message for delivery";
           setErrorMessage(errorMessage);
           throw error;
         }
@@ -1671,7 +1671,7 @@ export function ConversationWebSocketProvider({
         return { queued: false };
       } catch (error) {
         const errorMessage =
-          error instanceof Error ? error.message : "Failed to send message";
+          retrieveAxiosErrorMessage(error) || "Failed to send message";
         setErrorMessage(errorMessage);
         throw error;
       }

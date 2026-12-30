@@ -39,7 +39,10 @@ import ChevronDownSmallIcon from "#/icons/chevron-down-small.svg?react";
 import { I18nKey } from "#/i18n/declaration";
 import type { Backend, BackendKind } from "#/api/backend-registry/types";
 import { isNativeMobileApp } from "#/utils/platform";
-import { getUserFacingConnectionErrorMessage } from "#/utils/user-facing-error";
+import {
+  getUserFacingConnectionErrorMessage,
+  localizeConnectionErrorMessage,
+} from "#/utils/user-facing-error";
 import { cn } from "#/utils/utils";
 import { statusToneBannerClassName } from "#/utils/status-tone-classes";
 import {
@@ -182,7 +185,9 @@ function getConnectionTestFailedTitle(
 }
 
 function getConnectionErrorDetail(error: unknown): string | null {
-  return getUserFacingConnectionErrorMessage(error);
+  return localizeConnectionErrorMessage(
+    getUserFacingConnectionErrorMessage(error),
+  );
 }
 
 function getConnectionTestFailedMessage(title: string, error: unknown): string {

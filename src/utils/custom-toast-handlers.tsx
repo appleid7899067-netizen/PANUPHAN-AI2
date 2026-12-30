@@ -93,9 +93,14 @@ export const ERROR_TOAST_OPTIONS: ToastOptions = {
 
 function showErrorToast(message: string) {
   const duration = calculateToastDuration(message, 4000);
+  // A stable per-message id makes react-hot-toast replace an identical
+  // toast instead of stacking copies. One failed action can surface the
+  // same error through several layers at once (mutation cache, query
+  // refetch, health poll) and previously showed as three stacked toasts.
   toast(<ErrorToastContent message={message} />, {
     ...ERROR_TOAST_OPTIONS,
     duration,
+    id: `error:${message}`,
   });
 }
 

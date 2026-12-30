@@ -115,8 +115,14 @@ const BackendFormModal = React.lazy(() =>
 );
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  // `translate="no"` on <html> keeps Chrome Translate from rewriting DOM
+  // text nodes in place: React later removing one of those rewritten
+  // nodes throws NotFoundError ("Failed to execute 'removeChild' on
+  // 'Node'") and the error boundary replaces the page with that raw
+  // message. The app is fully localized, so page translation is not
+  // needed; raw server errors stay readable (and copyable) as sent.
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" translate="no" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta

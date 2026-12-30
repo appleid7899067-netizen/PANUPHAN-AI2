@@ -1,3 +1,6 @@
+import i18n from "#/i18n";
+import { I18nKey } from "#/i18n/declaration";
+
 export const CORS_OR_NETWORK_ERROR_MESSAGE =
   "Disconnected (check URL or network). Check that the backend URL is correct and the backend server is reachable. If the backend is on another origin, check that it allows this frontend origin.";
 
@@ -85,4 +88,22 @@ export function getUserFacingConnectionErrorMessage(
     return BACKEND_REQUEST_TIMEOUT_MESSAGE;
   }
   return messages[0] ?? null;
+}
+
+/**
+ * Swap the canonical English connection messages for their localized
+ * strings. Detection and health storage keep using the canonical
+ * constants above, so localization happens only at display time.
+ */
+export function localizeConnectionErrorMessage(
+  message: string | null | undefined,
+): string | null {
+  if (!message) return null;
+  if (message === CORS_OR_NETWORK_ERROR_MESSAGE) {
+    return i18n.t(I18nKey.ERROR$CORS_OR_NETWORK);
+  }
+  if (message === BACKEND_REQUEST_TIMEOUT_MESSAGE) {
+    return i18n.t(I18nKey.ERROR$BACKEND_REQUEST_TIMEOUT);
+  }
+  return message;
 }

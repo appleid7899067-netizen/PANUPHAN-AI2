@@ -55,6 +55,15 @@ export interface ResolveConversationLaunchOptions {
   llmProfile?: string | null;
 }
 
+/**
+ * How long launch-time profile reads may reuse the query cache. Home has
+ * usually just fetched these for its pickers; without a stale window the
+ * create path refetched them on every submit (the query default is a 0ms
+ * staleTime), adding round-trips before the conversation POST. 30s keeps
+ * a profile switch made elsewhere visible again quickly.
+ */
+export const LAUNCH_CACHE_STALE_TIME_MS = 30_000;
+
 /** Decide which agent profile and LLM a new conversation launches with. */
 export async function resolveConversationLaunch(
   options: ResolveConversationLaunchOptions,
@@ -73,6 +82,7 @@ export async function resolveConversationLaunch(
       queryKey: [...AGENT_PROFILES_QUERY_KEYS.all, backendId, orgId],
       queryFn: AgentProfilesService.listProfiles,
       ...AGENT_PROFILES_RETRY_OPTIONS,
+      staleTime: LAUNCH_CACHE_STALE_TIME_MS,
       // A failure here rejects the launch, which reports it.
       meta: { disableToast: true },
     });
@@ -130,6 +140,7 @@ export async function resolveConversationLaunch(
             queryKey: [...LLM_PROFILES_QUERY_KEYS.all, backendId, orgId],
             queryFn: ProfilesService.listProfiles,
             retry: false,
+            staleTime: LAUNCH_CACHE_STALE_TIME_MS,
             meta: { disableToast: true },
           })
           .catch(() => null)
@@ -144,6 +155,7 @@ export async function resolveConversationLaunch(
             ),
             queryFn: () => AgentProfilesService.getProfile(profile.name),
             ...AGENT_PROFILES_RETRY_OPTIONS,
+            staleTime: LAUNCH_CACHE_STALE_TIME_MS,
             meta: { disableToast: true },
           })
           // Router and tag are extras: the server still launches the profile.
@@ -204,6 +216,7 @@ async function cloudFallsBackToDefault(
       queryKey: [...LLM_PROFILES_QUERY_KEYS.all, backendId, orgId],
       queryFn: ProfilesService.listProfiles,
       retry: false,
+      staleTime: LAUNCH_CACHE_STALE_TIME_MS,
       meta: { disableToast: true },
     })
     .catch(() => null);
@@ -219,6 +232,7 @@ async function cloudFallsBackToDefault(
       ),
       queryFn: () => AgentProfilesService.getProfile(profile.name),
       ...AGENT_PROFILES_RETRY_OPTIONS,
+      staleTime: LAUNCH_CACHE_STALE_TIME_MS,
       meta: { disableToast: true },
     });
     return !Array.isArray(
@@ -267,6 +281,11 @@ export async function launchConversation(
   options: CreateConversationOptions,
 ): Promise<AppConversationStartTask> {
   const requestedEnvironment = getActiveBackend();
+  // Automation capabilities are independent of profile resolution;
+  // fetch them concurrently instead of serially after it.
+  const setupCapabilitiesPromise = options.automationSetup
+    ? resolveAutomationSetupCapabilities(context)
+    : null;
   const launch = await resolveConversationLaunch({
     ...context,
     agentProfileId,
@@ -275,10 +294,9 @@ export async function launchConversation(
   if (!context.isCloud && launch.llmProfile) {
     await assertLaunchLlmReady(launch.llmProfile);
   }
-  const setupCapabilities = options.automationSetup
+  const setupCapabilities = setupCapabilitiesPromise
     ? {
-        automationSetupCapabilities:
-          await resolveAutomationSetupCapabilities(context),
+        automationSetupCapabilities: await setupCapabilitiesPromise,
       }
     : {};
   assertActiveEnvironment(requestedEnvironment);

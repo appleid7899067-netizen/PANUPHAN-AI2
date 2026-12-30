@@ -11,8 +11,6 @@ import {
 import { markAutomationSetupHandoff } from "#/api/automation-setup-handoff-store";
 import { CONVERSATION_QUERY_KEYS } from "./query-keys";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
-import { usePendingTaskAttachmentsStore } from "#/stores/pending-task-attachments-store";
-import { assertActiveEnvironment } from "#/utils/assert-active-environment";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
@@ -24,6 +22,7 @@ import {
 } from "#/api/conversation-metadata-store";
 import { useNavigation } from "#/context/navigation-context";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
+import { usePrefetchUserConversation } from "#/hooks/query/use-user-conversation";
 import {
   consumePendingTaskDraft,
   setConversationState,
@@ -138,6 +137,7 @@ export const useTaskPollingController = () => {
   const { navigate } = useNavigation();
   const backendScopedPath = useBackendScopedPath();
   const queryClient = useQueryClient();
+  const prefetchConversation = usePrefetchUserConversation();
   const handledReadyTaskIdRef = useRef<string | null>(null);
   const visibleConversationId = useRef(conversationId);
   visibleConversationId.current = conversationId;
@@ -210,6 +210,10 @@ export const useTaskPollingController = () => {
     queryClient.invalidateQueries({ queryKey: ["user", "conversations"] });
     queryClient.invalidateQueries({ queryKey: ["start-tasks"] });
 
+    // Warm the conversation detail + history caches now, while the route
+    // chunk loads and mounts, instead of starting those fetches on mount.
+    void prefetchConversation(appConversationId);
+
     const environment = getActiveBackend();
     const { launches, update } = useConversationLaunchStore.getState();
     const launch = Object.values(launches).find(
@@ -225,51 +229,46 @@ export const useTaskPollingController = () => {
       markAutomationSetupHandoff(appConversationId);
       clearAutomationFormSession(`task-${taskId}`);
     }
-    void (async () => {
-      try {
-        await flushPendingTaskAttachments(taskId, appConversationId);
-        assertActiveEnvironment(environment);
-      } catch {
-        const pending =
-          usePendingTaskAttachmentsStore.getState().byTaskId[taskId];
-        if (
-          !pending?.recoverInConversation ||
-          !mounted.current ||
-          visibleConversationId.current !== `task-${taskId}`
-        )
-          return;
-        try {
-          assertActiveEnvironment(environment);
-        } catch {
-          return;
-        }
-        navigate(backendScopedPath(`/conversations/${appConversationId}`), {
-          replace: true,
-        });
-        return;
-      }
-      if (
-        !mounted.current ||
-        visibleConversationId.current !== `task-${taskId}`
-      )
-        return;
+    const taskConversationId = `task-${taskId}`;
+    linkPendingTaskMessages(appConversationId, taskConversationId);
+    schedulePendingTaskMessageReassign(taskConversationId, appConversationId);
 
-      const taskConversationId = `task-${taskId}`;
-      linkPendingTaskMessages(appConversationId, taskConversationId);
-      schedulePendingTaskMessageReassign(taskConversationId, appConversationId);
+    const pendingDraft = consumePendingTaskDraft(taskId);
+    if (pendingDraft) {
+      setConversationState(appConversationId, {
+        draftMessage: pendingDraft,
+      });
+    }
 
-      const pendingDraft = consumePendingTaskDraft(taskId);
-      if (pendingDraft) {
-        setConversationState(appConversationId, {
-          draftMessage: pendingDraft,
-        });
-      }
-
+    if (
+      mounted.current &&
+      visibleConversationId.current === taskConversationId
+    ) {
       navigate(backendScopedPath(`/conversations/${appConversationId}`), {
         replace: true,
       });
-    })();
-  }, [backendScopedPath, task, taskId, navigate, queryClient]);
+    }
+
+    // Deliver the first message in the background instead of holding the
+    // navigation hostage to runtime-resolution + upload + send latency.
+    // The conversation opens with the optimistic bubble linked above; a
+    // failed delivery is recovered in-conversation (the route restores
+    // the draft), so drop the bubble here rather than showing the same
+    // text twice.
+    void flushPendingTaskAttachments(taskId, appConversationId).catch(() => {
+      useOptimisticUserMessageStore
+        .getState()
+        .removeStartTaskMessages(appConversationId);
+      clearPendingTaskMessageLink(appConversationId);
+    });
+  }, [
+    backendScopedPath,
+    task,
+    taskId,
+    navigate,
+    queryClient,
+    prefetchConversation,
+  ]);
 
   return polling;
 };

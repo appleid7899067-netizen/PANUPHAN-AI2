@@ -20,7 +20,10 @@ import PluginsManagementService, {
   type InstalledPluginInfo,
 } from "#/api/plugins-management-service";
 import { PLUGINS_QUERY_KEYS } from "#/hooks/query/query-keys";
-import { launchConversation } from "#/hooks/mutation/resolve-conversation-launch";
+import {
+  launchConversation,
+  LAUNCH_CACHE_STALE_TIME_MS,
+} from "#/hooks/mutation/resolve-conversation-launch";
 import { pluginReferenceKey } from "#/utils/plugin-display";
 import {
   mergeStoredConversationMetadata,
@@ -165,6 +168,7 @@ export const useCreateConversation = ({
                 // backend's list and attached plugins the target server lacks.
                 queryKey: [...PLUGINS_QUERY_KEYS.installed, backend.id, orgId],
                 queryFn: () => PluginsManagementService.listInstalledPlugins(),
+                staleTime: LAUNCH_CACHE_STALE_TIME_MS,
               })
               .catch(() => [] as InstalledPluginInfo[])
           : null;
@@ -251,6 +255,7 @@ export const useCreateConversation = ({
                 // backend's list and attached plugins the target server lacks.
                 queryKey: [...PLUGINS_QUERY_KEYS.installed, backend.id, orgId],
                 queryFn: () => PluginsManagementService.listInstalledPlugins(),
+                staleTime: LAUNCH_CACHE_STALE_TIME_MS,
               })
               .catch(() => [] as InstalledPluginInfo[]);
         const seen = new Set(explicitPlugins.map(pluginReferenceKey));

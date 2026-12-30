@@ -107,6 +107,20 @@ const CREATING_TOAST_DELAY_MS = 600;
 // Once shown, how long it stays up at least, so it never flashes.
 const CREATING_TOAST_MIN_VISIBLE_MS = 700;
 
+let conversationRoutePreloadStarted = false;
+
+/**
+ * Warm the conversation route chunk while the user is still on home, so
+ * the post-submit navigation doesn't pay its download/parse cost.
+ * Production only: dev serves modules on demand, and tests must not load
+ * the real route module.
+ */
+function preloadConversationRoute() {
+  if (conversationRoutePreloadStarted || !import.meta.env.PROD) return;
+  conversationRoutePreloadStarted = true;
+  void import("#/routes/conversation").catch(() => {});
+}
+
 export function HomeChatLauncher() {
   const { t } = useTranslation("openhands");
   const { backend, orgId } = useActiveBackend();
@@ -421,6 +435,7 @@ export function HomeChatLauncher() {
     enabled: !isLocal && !isAutomateMode && !llmBlocked && !activeLaunch,
     signature: computePrewarmSignature(),
     start: async () => {
+      preloadConversationRoute();
       const { variables } = buildHomeCreateVariables({
         query: undefined,
         gitlabBroker: prewarmGitlabBroker,
@@ -435,6 +450,13 @@ export function HomeChatLauncher() {
     );
     prewarm.noteTextLength(editor?.textContent?.trim().length ?? 0);
   };
+
+  // Warm the conversation route chunk during idle time on home so the
+  // post-submit navigation doesn't pay its download/parse cost.
+  useEffect(() => {
+    const timer = setTimeout(preloadConversationRoute, 1500);
+    return () => clearTimeout(timer);
+  }, []);
 
   const handleSubmit = (message: string) => {
     const trimmed = message.trim();

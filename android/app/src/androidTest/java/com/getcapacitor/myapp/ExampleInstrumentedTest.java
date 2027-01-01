@@ -16,6 +16,11 @@ import org.junit.runner.RunWith;
 @RunWith(AndroidJUnit4.class)
 public class ExampleInstrumentedTest {
 
+    /**
+     * Verifies that the app under test exposes the expected package name.
+     *
+     * @throws Exception if the instrumentation framework fails to start
+     */
     @Test
     public void useAppContext() throws Exception {
         // Context of the app under test.

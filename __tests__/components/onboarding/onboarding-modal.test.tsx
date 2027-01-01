@@ -795,7 +795,7 @@ describe("OnboardingModal", () => {
       await screen.findByTestId("onboarding-backend-error"),
     ).toHaveTextContent("BACKEND$CONNECTION_TEST_FAILED");
     expect(screen.getByTestId("onboarding-backend-error")).toHaveTextContent(
-      "Disconnected",
+      "ERROR$CORS_OR_NETWORK",
     );
   });
 

@@ -370,7 +370,7 @@ export function CowConnectModal({ onClose }: CowConnectModalProps) {
             <p
               role="alert"
               data-testid="cow-error"
-              className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger"
+              className="rounded-md border border-danger/40 bg-danger-soft/20 px-3 py-2 text-sm text-danger"
             >
               {status.message}
             </p>

@@ -13,6 +13,9 @@ vi.mock("#/hooks/use-tracking", () => ({
 }));
 
 vi.mock("react-i18next", () => ({
+  // The error path localizes through the i18n singleton, which registers this
+  // plugin on first use; without it the lazy init rejects
+  initReactI18next: { type: "3rdParty", init: () => {} },
   useTranslation: () => ({
     t: (key: string, options?: { error?: string }) =>
       options?.error ? `${key}: ${options.error}` : key,

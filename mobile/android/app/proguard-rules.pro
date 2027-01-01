@@ -1,10 +1,14 @@
-# Add project specific ProGuard rules here.
-# By default, the flags in this file are appended to flags specified
-# in /usr/local/Cellar/android-sdk/24.3.3/tools/proguard/proguard-android.txt
-# You can edit the include path and order by changing the proguardFiles
-# directive in build.gradle.
+# Project specific ProGuard rules.
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# R8 runs on release builds (see app/build.gradle). React Native, AndroidX and the other
+# AARs ship their own consumer rules, so only this app's reflective boundaries are listed.
 
-# Add any project specific keep options here:
+# Chaquopy reaches Java classes from Python, and Python objects from Java, by name.
+-keep class com.chaquo.python.** { *; }
+
+# Referenced from the manifest or instantiated by React Native through reflection.
+-keep class ai.cowagent.app.** { *; }
+
+# The QR capture activity is started by name from the scanner module.
+-keep class com.journeyapps.barcodescanner.** { *; }
+-keep class com.google.zxing.** { *; }

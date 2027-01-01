@@ -25,6 +25,10 @@ PLUGINS_JSON = {"plugins": {"cow_cli": {"enabled": True, "priority": 1000}}}
 # The web console ships with the kernel so the app can open it; only caches stay out.
 SKIP_DIRS = {"__pycache__", "tests", "node_modules", ".pytest_cache"}
 SKIP_PATHS: set = set()
+# Evidence the audit skill accumulated — JSON dumps, screenshots, clips — is history, not
+# instruction. The skill stays complete and runnable from its SKILL.md, feature map,
+# backfill write-ups and scripts; only those artifacts are left out (3 MB of 6.4).
+SKIP_TREES = {"skills/verify-openhands/references/backfills": (".json", ".png", ".gif", ".mp4")}
 SKIP_SUFFIXES = (".pyc", ".pyo", ".DS_Store")
 
 
@@ -33,8 +37,11 @@ def _ignore(root: str):
         rel = os.path.relpath(directory, root)
         skipped = []
         for name in names:
-            path = os.path.normpath(os.path.join(rel, name))
+            path = os.path.normpath(os.path.join(rel, name)).replace(os.sep, "/")
             if name in SKIP_DIRS or path in SKIP_PATHS or name.endswith(SKIP_SUFFIXES):
+                skipped.append(name)
+            elif any(path.startswith(tree + "/") and name.endswith(suffixes)
+                     for tree, suffixes in SKIP_TREES.items()):
                 skipped.append(name)
         return skipped
     return ignore

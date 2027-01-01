@@ -68,7 +68,14 @@ describe("Automation MSW Handlers", () => {
 
       expect(res.status).toBe(200);
       expect(data.automations).toHaveLength(2);
-      expect(data.automations[0].name).toBe("Docs Sync on Push");
+      const names = (data.automations as { name: string }[]).map(
+        (automation) => automation.name,
+      );
+      expect(names).toEqual(
+        MOCK_AUTOMATIONS_RESPONSE.automations
+          .slice(2, 4)
+          .map((automation) => automation.name),
+      );
     });
   });
 

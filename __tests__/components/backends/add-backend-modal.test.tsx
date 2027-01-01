@@ -610,7 +610,7 @@ describe("AddBackendModal – connection chooser", () => {
       "BACKEND$CONNECTION_TEST_FAILED",
     );
     expect(screen.getByTestId("add-backend-error")).toHaveTextContent(
-      "Disconnected",
+      "ERROR$CORS_OR_NETWORK",
     );
     expect(onClose).not.toHaveBeenCalled();
   });

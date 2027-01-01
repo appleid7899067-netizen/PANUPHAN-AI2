@@ -21,6 +21,7 @@ import type { AppConversationStartTask } from "#/api/conversation-service/agent-
 
 vi.mock("#/hooks/mutation/resolve-conversation-launch", () => ({
   launchConversation: vi.fn(),
+  LAUNCH_CACHE_STALE_TIME_MS: 30_000,
 }));
 vi.mock("#/hooks/use-tracking", () => ({
   useTracking: () => ({

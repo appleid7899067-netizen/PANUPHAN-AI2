@@ -38,8 +38,12 @@ jobs:
           python -m pip install -r requirements.txt
 
       - name: Run backend test suite
+        # tests/e2e/mock-llm/scripts needs openhands-sdk and pytest inside the
+        # mock-llm venv; mock-llm-e2e.yml owns that run.
         # Dump every thread's stack if a single test runs longer than 2 minutes.
-        run: python -m pytest tests/ -q -o faulthandler_timeout=120
+        run: |
+          python -m pytest tests/ -q -o faulthandler_timeout=120 \
+            --ignore=tests/e2e/mock-llm/scripts
 
   lint:
     name: ruff (F-class gate)

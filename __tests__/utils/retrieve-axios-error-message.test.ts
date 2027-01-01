@@ -5,7 +5,9 @@ import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message"
 import {
   BACKEND_REQUEST_TIMEOUT_MESSAGE,
   CORS_OR_NETWORK_ERROR_MESSAGE,
+  getUserFacingConnectionErrorMessage,
 } from "#/utils/user-facing-error";
+import { I18nKey } from "#/i18n/declaration";
 
 // The shared TypeScript client throws an HttpError whose message is the raw
 // transport text and whose parsed body is on `response`.
@@ -105,7 +107,7 @@ describe("retrieveAxiosErrorMessage", () => {
     {
       description: "the disconnect wording for an axios network error",
       error: new AxiosError("Network Error"),
-      expected: CORS_OR_NETWORK_ERROR_MESSAGE,
+      expected: I18nKey.ERROR$CORS_OR_NETWORK,
     },
     {
       description: "a plain Error's message",
@@ -117,12 +119,12 @@ describe("retrieveAxiosErrorMessage", () => {
       error: new Error("Request failed: Failed to fetch", {
         cause: new TypeError("Failed to fetch"),
       }),
-      expected: CORS_OR_NETWORK_ERROR_MESSAGE,
+      expected: I18nKey.ERROR$CORS_OR_NETWORK,
     },
     {
       description: "the timeout wording for a timed-out request",
       error: new Error("Request timeout after 60000ms"),
-      expected: BACKEND_REQUEST_TIMEOUT_MESSAGE,
+      expected: I18nKey.ERROR$BACKEND_REQUEST_TIMEOUT,
     },
     {
       description: "a string error as is",
@@ -136,5 +138,28 @@ describe("retrieveAxiosErrorMessage", () => {
     },
   ])("keeps returning $description", ({ error, expected }) => {
     expect(retrieveAxiosErrorMessage(error)).toBe(expected);
+  });
+  // Detection keeps the canonical English so health storage and retry logic
+  // stay locale independent; only the displayed string is localized.
+  it.each([
+    {
+      description: "an axios network error",
+      error: new AxiosError("Network Error"),
+      expected: CORS_OR_NETWORK_ERROR_MESSAGE,
+    },
+    {
+      description: "a fetch failure",
+      error: new Error("Request failed: Failed to fetch", {
+        cause: new TypeError("Failed to fetch"),
+      }),
+      expected: CORS_OR_NETWORK_ERROR_MESSAGE,
+    },
+    {
+      description: "a timed-out request",
+      error: new Error("Request timeout after 60000ms"),
+      expected: BACKEND_REQUEST_TIMEOUT_MESSAGE,
+    },
+  ])("keeps the canonical message for $description", ({ error, expected }) => {
+    expect(getUserFacingConnectionErrorMessage(error)).toBe(expected);
   });
 });

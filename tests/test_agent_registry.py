@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from agent.registry import AgentProfile, AgentRegistry, AgentRegistryError
+from common.brand import APP_NAME
 
 
 def test_legacy_config_synthesizes_default_agent(tmp_path):
@@ -11,7 +12,7 @@ def test_legacy_config_synthesizes_default_agent(tmp_path):
 
     profile = registry.get()
     assert profile.id == "default"
-    assert profile.name == "CowAgent"
+    assert profile.name == APP_NAME
     assert profile.workspace_path == workspace.resolve()
     assert registry.default_agent_id == "default"
 

@@ -88,6 +88,16 @@ import {
   viewportToRestore,
 } from "./lib/known-bug.mjs";
 
+// The service beats every 20ms, but a loaded CI runner can delay the first
+// tick after SIGCONT past any fixed sleep, so poll for the change instead.
+const waitForBeatChange = async (file, previous, timeoutMs = 5000) => {
+  for (let waited = 0; waited < timeoutMs; waited += 20) {
+    await delay(20);
+    if (readFileSync(file, "utf8") !== previous) return;
+  }
+  assert.notEqual(readFileSync(file, "utf8"), previous);
+};
+
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, "control-openhands.mjs");
 
@@ -2063,12 +2073,11 @@ test.skipIf(process.platform === "win32")(
       const otherBefore = readFileSync(otherBeat, "utf8");
       await delay(100);
       assert.equal(readFileSync(ownBeat, "utf8"), frozen);
-      assert.notEqual(readFileSync(otherBeat, "utf8"), otherBefore);
+      await waitForBeatChange(otherBeat, otherBefore);
       const resumed = run(["service", "resume", "frontend", "--run", dir]);
       assert.equal(resumed.status, 0);
       assert.deepEqual(resumed.json.signalled, [childPid]);
-      await delay(100);
-      assert.notEqual(readFileSync(ownBeat, "utf8"), frozen);
+      await waitForBeatChange(ownBeat, frozen);
     } finally {
       if (!childPid && existsSync(childPidFile))
         childPid = Number(readFileSync(childPidFile, "utf8"));

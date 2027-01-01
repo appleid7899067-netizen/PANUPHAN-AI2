@@ -265,11 +265,13 @@ describe("FileContentViewer", () => {
               ),
               alpha: 1,
             };
-          const rgb = value.match(/^rgb\((\d+), (\d+), (\d+)\)$/);
+          const rgb = value.match(
+            /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/,
+          );
           expect(rgb, value).not.toBeNull();
           return {
-            rgb: rgb!.slice(1).map((channel) => Number(channel) / 255),
-            alpha: 1,
+            rgb: rgb!.slice(1, 4).map((channel) => Number(channel) / 255),
+            alpha: rgb![4] == null ? 1 : Number(rgb![4]),
           };
         };
         // jsdom retains var() in computed colors; resolve the actual inherited

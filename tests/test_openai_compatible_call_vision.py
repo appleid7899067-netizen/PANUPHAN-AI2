@@ -6,6 +6,7 @@ import pytest
 import requests
 
 import config as config_module
+from common.brand import APP_NAME
 from config import Config
 from models.chatgpt.chat_gpt_bot import AzureChatGPTBot, ChatGPTBot
 from models.linkai.link_ai_bot import LinkAIBot
@@ -195,7 +196,7 @@ def test_linkai_call_vision_uses_linkai_credentials_and_host_headers(
     req = captured[0]
     assert req["url"] == expected_url
     assert req["headers"]["Authorization"] == "Bearer Link_real_key"
-    assert req["headers"]["X-Title"] == "CowAgent"
+    assert req["headers"]["X-Title"] == APP_NAME
     assert req["proxies"] == {"http": "http://127.0.0.1:8888", "https": "http://127.0.0.1:8888"}
 
 

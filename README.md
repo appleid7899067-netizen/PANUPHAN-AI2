@@ -71,7 +71,7 @@ npm run dev        # ต่อกับเอเจนต์เซิร์ฟ�
 อิมเมจที่พร้อมใช้คืออิมเมจต้นทางของ OpenHands Agent Canvas เวอร์ชันที่ปักไว้:
 
 ```bash
-docker run --rm -p 3000:3000 ghcr.io/openhands/agent-canvas:1.54.0
+docker run --rm -p 3000:3000 ghcr.io/openhands/agent-canvas:1.60.0
 ```
 
 ## แอป Android (APK)

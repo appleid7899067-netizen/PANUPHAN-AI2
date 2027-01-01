@@ -1656,9 +1656,13 @@ export function ConversationWebSocketProvider({
           // Return queued: true so the caller knows the socket did not carry it
           return { queued: true };
         } catch (error) {
+          // A bare string reason (e<secret-hidden>g<secret-hidden> "offline") is not user-facing copy, so only
+          // real errors are worth localizing here
           const errorMessage =
-            retrieveAxiosErrorMessage(error) ||
-            "Failed to queue message for delivery";
+            error instanceof Error
+              ? retrieveAxiosErrorMessage(error) ||
+                "Failed to queue message for delivery"
+              : "Failed to queue message for delivery";
           setErrorMessage(errorMessage);
           throw error;
         }
@@ -1671,7 +1675,9 @@ export function ConversationWebSocketProvider({
         return { queued: false };
       } catch (error) {
         const errorMessage =
-          retrieveAxiosErrorMessage(error) || "Failed to send message";
+          error instanceof Error
+            ? retrieveAxiosErrorMessage(error) || "Failed to send message"
+            : "Failed to send message";
         setErrorMessage(errorMessage);
         throw error;
       }

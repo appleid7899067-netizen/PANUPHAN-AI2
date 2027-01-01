@@ -89,6 +89,16 @@ import {
   viewportToRestore,
 } from "./lib/known-bug.mjs";
 
+// The service beats every 20ms, but a loaded CI runner can delay the first
+// tick after SIGCONT past any fixed sleep, so poll for the change instead.
+const waitForBeatChange = async (file, previous, timeoutMs = 5000) => {
+  for (let waited = 0; waited < timeoutMs; waited += 20) {
+    await delay(20);
+    if (readFileSync(file, "utf8") !== previous) return;
+  }
+  assert.notEqual(readFileSync(file, "utf8"), previous);
+};
+
 const here = dirname(fileURLToPath(import.meta.url));
 const cli = join(here, "control-openhands.mjs");
 
@@ -547,7 +557,7 @@ test("launch refuses a run id that already exists or escapes the run home", () =
 });
 
 test("build inputs cover every file the frontend imports from outside src", () => {
-  const repo = resolve(here, "../../../..");
+  const repo = resolve(here, "../../..");
   const covered = (path) =>
     BUILD_INPUTS.some(
       (input) => path === input || path.startsWith(`${input}/`),
@@ -666,7 +676,7 @@ test("the editor port is reserved only when the launcher serves VS Code", () => 
 });
 
 test("this checkout's launcher answers the editor probe, and --vscode opts in", () => {
-  const repo = resolve(here, "../../../..");
+  const repo = resolve(here, "../../..");
   const env = { PATH: process.env.PATH };
   // OH_CANVAS_ENABLE_VSCODE=true serves the editor on main and with #18048.
   assert.deepEqual(
@@ -1318,7 +1328,7 @@ test("map baseline reads the index line, and map affected starts from it by defa
   // The line reads main@<sha>: a commit that is not on main is refused when
   // main is in the clone (a PR branch's HEAD, here), so a pass cannot record
   // its own branch tip by mistake.
-  const repo = resolve(here, "../../../..");
+  const repo = resolve(here, "../../..");
   const mainRef = ["origin/main", "main"].find(
     (r) =>
       spawnSync("git", ["rev-parse", "--verify", "--quiet", r], {
@@ -1807,8 +1817,9 @@ test("the recorder picks MP4 with libx264, else WebM, and finds Playwright's ffm
   const root = mkdtempSync(join(tmpdir(), "pw-browsers-"));
   for (const dir of ["chromium-1194", "ffmpeg-1009", "ffmpeg-1011"])
     mkdirSync(join(root, dir));
+  // readdirSync hands back a host-realm array; compare it in this realm.
   assert.deepEqual(
-    playwrightFfmpegPaths({ PLAYWRIGHT_BROWSERS_PATH: root }, "darwin"),
+    Array.from(playwrightFfmpegPaths({ PLAYWRIGHT_BROWSERS_PATH: root }, "darwin")),
     [
       join(root, "ffmpeg-1011", "ffmpeg-mac"),
       join(root, "ffmpeg-1009", "ffmpeg-mac"),
@@ -2073,12 +2084,11 @@ test.skipIf(process.platform === "win32")(
       const otherBefore = readFileSync(otherBeat, "utf8");
       await delay(100);
       assert.equal(readFileSync(ownBeat, "utf8"), frozen);
-      assert.notEqual(readFileSync(otherBeat, "utf8"), otherBefore);
+      await waitForBeatChange(otherBeat, otherBefore);
       const resumed = run(["service", "resume", "frontend", "--run", dir]);
       assert.equal(resumed.status, 0);
       assert.deepEqual(resumed.json.signalled, [childPid]);
-      await delay(100);
-      assert.notEqual(readFileSync(ownBeat, "utf8"), frozen);
+      await waitForBeatChange(ownBeat, frozen);
     } finally {
       if (!childPid && existsSync(childPidFile))
         childPid = Number(readFileSync(childPidFile, "utf8"));

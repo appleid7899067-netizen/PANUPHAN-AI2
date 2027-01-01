@@ -66,9 +66,9 @@ export function SkillFacetRail<TGroupId extends string>({
               <SkillFacetRow
                 key={row.value}
                 testId={`skill-facet-${group.id}-${row.value}`}
-                {...(row.labelKey
-                  ? { labelKey: row.labelKey }
-                  : { label: row.label })}
+                {...(typeof row.label === "string"
+                  ? { label: row.label }
+                  : { labelKey: row.labelKey })}
                 count={row.count}
                 checked={row.checked}
                 disabled={row.disabled}

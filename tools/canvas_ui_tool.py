@@ -19,6 +19,8 @@ The launchers also import this module at agent-server startup
 at the bottom runs before any conversation is created.
 """
 
+from __future__ import annotations
+
 from collections.abc import Sequence
 from typing import ClassVar, Literal
 

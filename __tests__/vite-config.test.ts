@@ -1082,7 +1082,7 @@ describe("vite library build", () => {
 
     const radiusContracts = {
       "rounded-pill": "100px",
-      "rounded-composer": "15px",
+      "rounded-composer": "26px",
       "rounded-file-action": "7px",
       "rounded-facet-control": "3px",
     };

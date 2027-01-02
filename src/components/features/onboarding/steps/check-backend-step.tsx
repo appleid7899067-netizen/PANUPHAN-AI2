@@ -248,6 +248,14 @@ export function CheckBackendStep({
             {t(I18nKey.ONBOARDING$BACKEND_SUBTITLE)}
           </p>
         )}
+        {noBackendSelected && lockedCloudHost === null ? (
+          <p
+            data-testid="onboarding-backend-first-run-hint"
+            className="text-sm text-muted"
+          >
+            {t(I18nKey.ONBOARDING$BACKEND_CONNECT_FIRST_HINT)}
+          </p>
+        ) : null}
       </header>
 
       {treatAsNoBackend ? null : (

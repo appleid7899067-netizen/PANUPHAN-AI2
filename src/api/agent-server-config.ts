@@ -132,9 +132,19 @@ export function getBakedSessionApiKey(): string | null {
 }
 
 export function getAgentServerFormDefaults(): AgentServerFormDefaults {
+  const sessionApiKey = getAgentServerSessionApiKey();
+  // The served origin is only a plausible agent-server host when the
+  // deployment also supplied a session key: the launcher that serves the
+  // GUI and the backend from one origin injects one. On a frontend-only
+  // deployment (static hosting such as Vercel) there is no key and no
+  // configured URL, so prefilling the page's own origin would invite the
+  // user to "connect" the UI to itself and then fail against the SPA
+  // fallback. Mirror `makeDefaultLocalBackend`, which likewise requires
+  // both halves before treating the origin as a backend.
+  const servedOriginBaseUrl = sessionApiKey ? getAgentServerBaseUrl() : null;
   return {
-    baseUrl: getAgentServerBaseUrl() ?? "",
-    sessionApiKey: getAgentServerSessionApiKey() ?? "",
+    baseUrl: getConfiguredBaseUrl() ?? servedOriginBaseUrl ?? "",
+    sessionApiKey: sessionApiKey ?? "",
   };
 }
 

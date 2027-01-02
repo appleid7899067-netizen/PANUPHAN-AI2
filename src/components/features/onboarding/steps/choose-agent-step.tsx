@@ -15,6 +15,7 @@ import {
 import type { ACPProviderKey } from "@openhands/typescript-client";
 import type { BackendKind } from "#/api/backend-registry/types";
 import { useActiveBackend } from "#/contexts/active-backend-context";
+import { isNoBackend } from "#/api/backend-registry/active-store";
 import {
   AgentBrandIcon,
   type AgentBrandIconKind,
@@ -103,7 +104,14 @@ export function ChooseAgentStep({
 }: ChooseAgentStepProps) {
   const { t } = useTranslation("openhands");
   const { mutate: saveSettings, isPending: isSaving } = useSaveSettings();
-  const backendKind = useActiveBackend().backend.kind;
+  const { backend } = useActiveBackend();
+  const backendKind = backend.kind;
+  // With no backend connected there is nowhere to persist the pick (the
+  // save below would only toast a generic error and strand the user).
+  // Advance locally instead: the modal keeps the selection in state, and
+  // the user passes this step again — saving for real — once a backend
+  // is connected.
+  const hasBackend = !isNoBackend(backend);
   const options = getAgentOptions(backendKind);
   const isSelectionOffered = options.some(({ id }) => id === selectedAgentId);
 
@@ -114,6 +122,11 @@ export function ChooseAgentStep({
   }, [isSelectionOffered, onSelect]);
 
   const handleNext = () => {
+    if (!hasBackend) {
+      onNext();
+      return;
+    }
+
     // Local launches read the active agent profile, so an ACP pick has nothing
     // to write here. OpenHands still writes: it restores settings left on ACP.
     if (backendKind !== "cloud" && selectedAgentId !== "openhands") {

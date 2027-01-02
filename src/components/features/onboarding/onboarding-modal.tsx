@@ -25,6 +25,7 @@ import { CheckBackendStep } from "./steps/check-backend-step";
 import { SetupLlmStep } from "./steps/setup-llm-step";
 import { SetupAcpSecretsStep } from "./steps/setup-acp-secrets-step";
 import { SayHelloStep } from "./steps/say-hello-step";
+import { NoBackendStep } from "./steps/no-backend-step";
 
 /**
  * Logical onboarding phases.
@@ -245,6 +246,9 @@ export function OnboardingModal({
       return order[Math.max(safeIdx - 1, 0)];
     });
   }, [slideOrder]);
+  const goToBackend = React.useCallback(() => {
+    setPhase("backend");
+  }, []);
 
   // --- Onboarding analytics -------------------------------------------------
   // Every event is routed through `useTracking`, which drops captures unless
@@ -384,7 +388,17 @@ export function OnboardingModal({
                 index={slideOrder.indexOf("setup")}
                 currentStep={currentStep}
               >
-                {isOpenHands ? (
+                {noBackendSelected ? (
+                  // Only the active slide renders the notice: both slides
+                  // stay mounted in the rail, and two notices would put
+                  // duplicate copy/buttons in the accessibility tree.
+                  currentPhase === "setup" ? (
+                    <NoBackendStep
+                      onBackToBackend={goToBackend}
+                      testIdRoot="onboarding-setup-no-backend"
+                    />
+                  ) : null
+                ) : isOpenHands ? (
                   <SetupLlmStep onBack={goBack} onNext={goNext} />
                 ) : (
                   <SetupAcpSecretsStep
@@ -399,11 +413,20 @@ export function OnboardingModal({
                 index={slideOrder.indexOf("hello")}
                 currentStep={currentStep}
               >
-                <SayHelloStep
-                  onBack={goBack}
-                  onClose={handleSkipOrDismiss}
-                  onLaunched={handleCompleted}
-                />
+                {noBackendSelected ? (
+                  currentPhase === "hello" ? (
+                    <NoBackendStep
+                      onBackToBackend={goToBackend}
+                      testIdRoot="onboarding-hello-no-backend"
+                    />
+                  ) : null
+                ) : (
+                  <SayHelloStep
+                    onBack={goBack}
+                    onClose={handleSkipOrDismiss}
+                    onLaunched={handleCompleted}
+                  />
+                )}
               </Slide>
             </div>
           </div>
@@ -420,7 +443,7 @@ export function OnboardingModal({
           ) : null}
         </section>
 
-        {currentPhase === "hello" ? (
+        {currentPhase === "hello" && !noBackendSelected ? (
           <label className="flex cursor-pointer items-center justify-center gap-2 text-sm text-muted">
             <input
               data-testid="onboarding-skip-getting-started-checklist"

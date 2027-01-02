@@ -28,6 +28,7 @@ export const NODE_TEST_SUITES = [
   "__tests__/constants/extensions-catalogs.test.ts",
   "__tests__/constants/profile-scope.test.ts",
   "__tests__/constants/profile-tools.test.ts",
+  "__tests__/deployment/vercel-config.test.ts",
   "__tests__/e2e/mock-llm-reporting.test.ts",
   "__tests__/e2e/mock-llm-skill-paths.test.ts",
   "__tests__/e2e/resolve-affected-tests.test.ts",

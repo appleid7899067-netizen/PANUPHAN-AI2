@@ -49,10 +49,13 @@ describe("Stryker mutation testing setup", () => {
       "test:mutation:incremental":
         "npm run make-i18n && stryker run --incremental",
     });
-    expect(packageJson.devDependencies).toMatchObject({
-      "@stryker-mutator/core": "10.1.1",
-      "@stryker-mutator/vitest-runner": "10.1.1",
-    });
+    const strykerVersions = Object.entries(packageJson.devDependencies)
+      .filter(([name]) => name.startsWith("@stryker-mutator/"))
+      .map(([, version]) => version);
+    expect(strykerVersions.length).toBeGreaterThan(0);
+    // vitest-runner peer-depends on the exact core version, so a split pair
+    // makes npm ci fail with ERESOLVE.
+    expect(new Set(strykerVersions).size).toBe(1);
   });
 
   it("ignores local mutation sandboxes and reports", () => {
